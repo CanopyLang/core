@@ -1,0 +1,237 @@
+// Canopy Basics FFI — Bridges to runtime arithmetic and math primitives
+//
+// The actual implementations live in runtime.js as compiler infrastructure
+// (prefixed with _Basics_). This FFI file re-exports them so that
+// Basics.can can use the standard foreign import mechanism instead of
+// Elm.Kernel.Basics references.
+//
+// Imported in Basics.can via:
+//   foreign import javascript "external/basics.js" as BasicsFFI
+
+
+// -- ARITHMETIC --
+
+/**
+ * Add two numbers.
+ * @canopy-type number -> number -> number
+ * @name add
+ */
+var add = _Basics_add;
+
+/**
+ * Subtract two numbers.
+ * @canopy-type number -> number -> number
+ * @name sub
+ */
+var sub = _Basics_sub;
+
+/**
+ * Multiply two numbers.
+ * @canopy-type number -> number -> number
+ * @name mul
+ */
+var mul = _Basics_mul;
+
+/**
+ * Floating-point division.
+ * @canopy-type Float -> Float -> Float
+ * @name fdiv
+ */
+var fdiv = _Basics_fdiv;
+
+/**
+ * Integer division, truncating toward zero.
+ * @canopy-type Int -> Int -> Int
+ * @name idiv
+ */
+var idiv = _Basics_idiv;
+
+/**
+ * Exponentiation.
+ * @canopy-type number -> number -> number
+ * @name pow
+ */
+var pow = _Basics_pow;
+
+
+// -- CONVERSIONS --
+
+/**
+ * Convert an integer to a float (identity in JS).
+ * @canopy-type Int -> Float
+ * @name toFloat
+ */
+var toFloat = _Basics_toFloat;
+
+/**
+ * Round to the nearest integer.
+ * @canopy-type Float -> Int
+ * @name round
+ */
+var round = _Basics_round;
+
+/**
+ * Round down to the nearest integer.
+ * @canopy-type Float -> Int
+ * @name floor
+ */
+var floor = _Basics_floor;
+
+/**
+ * Round up to the nearest integer.
+ * @canopy-type Float -> Int
+ * @name ceiling
+ */
+var ceiling = _Basics_ceiling;
+
+/**
+ * Truncate toward zero.
+ * @canopy-type Float -> Int
+ * @name truncate
+ */
+var truncate = _Basics_truncate;
+
+
+// -- MODULAR ARITHMETIC --
+
+/**
+ * Modular arithmetic (result has the sign of the modulus).
+ * @canopy-type Int -> Int -> Int
+ * @name modBy
+ */
+var modBy = _Basics_modBy;
+
+/**
+ * Remainder after division (result has the sign of the dividend).
+ * @canopy-type Int -> Int -> Int
+ * @name remainderBy
+ */
+var remainderBy = _Basics_remainderBy;
+
+
+// -- TRIGONOMETRY & MATH --
+
+/**
+ * Pi constant.
+ * @canopy-type Float
+ * @name pi
+ */
+var pi = _Basics_pi;
+
+/**
+ * Euler's number.
+ * @canopy-type Float
+ * @name e
+ */
+var e = _Basics_e;
+
+/**
+ * Cosine.
+ * @canopy-type Float -> Float
+ * @name cos
+ */
+var cos = _Basics_cos;
+
+/**
+ * Sine.
+ * @canopy-type Float -> Float
+ * @name sin
+ */
+var sin = _Basics_sin;
+
+/**
+ * Tangent.
+ * @canopy-type Float -> Float
+ * @name tan
+ */
+var tan = _Basics_tan;
+
+/**
+ * Arccosine.
+ * @canopy-type Float -> Float
+ * @name acos
+ */
+var acos = _Basics_acos;
+
+/**
+ * Arcsine.
+ * @canopy-type Float -> Float
+ * @name asin
+ */
+var asin = _Basics_asin;
+
+/**
+ * Arctangent.
+ * @canopy-type Float -> Float
+ * @name atan
+ */
+var atan = _Basics_atan;
+
+/**
+ * Two-argument arctangent.
+ * @canopy-type Float -> Float -> Float
+ * @name atan2
+ */
+var atan2 = _Basics_atan2;
+
+/**
+ * Square root.
+ * @canopy-type Float -> Float
+ * @name sqrt
+ */
+var sqrt = _Basics_sqrt;
+
+/**
+ * Natural logarithm.
+ * @canopy-type Float -> Float
+ * @name log
+ */
+var log = _Basics_log;
+
+
+// -- FLOAT CHECKS --
+
+/**
+ * Check if a float is NaN.
+ * @canopy-type Float -> Bool
+ * @name isNaN
+ */
+var _isNaN = _Basics_isNaN;
+
+/**
+ * Check if a float is positive or negative infinity.
+ * @canopy-type Float -> Bool
+ * @name isInfinite
+ */
+var isInfinite = _Basics_isInfinite;
+
+
+// -- BOOLEAN OPERATORS --
+
+/**
+ * Boolean NOT.
+ * @canopy-type Bool -> Bool
+ * @name not
+ */
+var not = _Basics_not;
+
+/**
+ * Boolean AND (short-circuiting).
+ * @canopy-type Bool -> Bool -> Bool
+ * @name and
+ */
+var and = _Basics_and;
+
+/**
+ * Boolean OR (short-circuiting).
+ * @canopy-type Bool -> Bool -> Bool
+ * @name or
+ */
+var or = _Basics_or;
+
+/**
+ * Boolean exclusive-or.
+ * @canopy-type Bool -> Bool -> Bool
+ * @name xor
+ */
+var xor = _Basics_xor;
