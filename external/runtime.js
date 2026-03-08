@@ -54,6 +54,10 @@ function _Array_toList(array) {
 // Shared constructors used across multiple FFI files.
 // Debug mode uses string tags; prod uses integer tags.
 
+if (typeof __canopy_debug !== 'boolean') {
+	throw new Error('Canopy runtime: __canopy_debug must be a boolean, got: ' + typeof __canopy_debug);
+}
+
 function _Maybe_Just(a) { return { $: __canopy_debug ? 'Just' : 0, a: a }; }
 var _Maybe_Nothing = { $: __canopy_debug ? 'Nothing' : 1 };
 function _Maybe_isJust(m) { return m.$ === (__canopy_debug ? 'Just' : 0); }
@@ -183,6 +187,7 @@ function _Utils_eqHelp(x, y, depth, stack)
 
 	for (var key in x)
 	{
+		if (!Object.prototype.hasOwnProperty.call(x, key)) continue;
 		if (!_Utils_eqHelp(x[key], y[key], depth + 1, stack))
 		{
 			return false;
@@ -228,6 +233,14 @@ function _Utils_cmp(x, y, ord)
 	}
 
 	// traverse conses until end of a list or a mismatch
+	if (!x.b && !y.b && typeof x.$ === 'undefined' && !__canopy_debug)
+	{
+		return 0;
+	}
+	if (__canopy_debug && !x.b && x.$ !== '::' && x.$ !== '[]')
+	{
+		throw new Error('Canopy runtime: _Utils_cmp called on non-comparable object');
+	}
 	for (; x.b && y.b && !(ord = _Utils_cmp(x.a, y.a)); x = x.b, y = y.b) {} // WHILE_CONSES
 	return ord || (x.b ? /*GT*/ 1 : y.b ? /*LT*/ -1 : /*EQ*/ 0);
 }
@@ -768,7 +781,7 @@ function _Scheduler_rawSpawn(task)
 {
 	var proc = {
 		$: 0,
-		__id: _Scheduler_guid++,
+		__id: (_Scheduler_guid = (_Scheduler_guid + 1) % 9007199254740991),
 		__root: task,
 		__stack: null,
 		__mailbox: []
@@ -810,6 +823,8 @@ function _Scheduler_kill(proc)
 		}
 
 		proc.__root = null;
+		proc.__stack = null;
+		proc.__mailbox = [];
 
 		callback(_Scheduler_succeed(_Utils_Tuple0));
 	});
@@ -841,11 +856,17 @@ function _Scheduler_enqueue(proc)
 		return;
 	}
 	_Scheduler_working = true;
-	while (proc = _Scheduler_queue.shift())
+	try
 	{
-		_Scheduler_step(proc);
+		while (proc = _Scheduler_queue.shift())
+		{
+			_Scheduler_step(proc);
+		}
 	}
-	_Scheduler_working = false;
+	finally
+	{
+		_Scheduler_working = false;
+	}
 }
 
 
@@ -958,7 +979,7 @@ function _Platform_initialize(flagDecoder, args, init, update, subscriptions, st
 //
 
 
-var _Platform_preload;
+var _Platform_preload = new Set();
 
 
 function _Platform_registerPreload(url)
@@ -1141,11 +1162,17 @@ function _Platform_enqueueEffects(managers, cmdBag, subBag)
 	if (_Platform_effectsActive) return;
 
 	_Platform_effectsActive = true;
-	for (var fx; fx = _Platform_effectsQueue.shift(); )
+	try
 	{
-		_Platform_dispatchEffects(fx.__managers, fx.__cmdBag, fx.__subBag);
+		for (var fx; fx = _Platform_effectsQueue.shift(); )
+		{
+			_Platform_dispatchEffects(fx.__managers, fx.__cmdBag, fx.__subBag);
+		}
 	}
-	_Platform_effectsActive = false;
+	finally
+	{
+		_Platform_effectsActive = false;
+	}
 }
 
 

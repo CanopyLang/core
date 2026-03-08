@@ -132,26 +132,7 @@ var filter = F2(function(isGood, str)
  */
 function reverse(str)
 {
-	var len = str.length;
-	var arr = new Array(len);
-	var i = 0;
-	while (i < len)
-	{
-		var word = str.charCodeAt(i);
-		if (0xD800 <= word && word <= 0xDBFF)
-		{
-			arr[len - i] = str[i + 1];
-			i++;
-			arr[len - i] = str[i - 1];
-			i++;
-		}
-		else
-		{
-			arr[len - i] = str[i];
-			i++;
-		}
-	}
-	return arr.join('');
+	return Array.from(str).reverse().join('');
 }
 
 /**
@@ -490,7 +471,12 @@ function toInt(str)
 		{
 			return _Maybe_Nothing;
 		}
-		total = 10 * total + code - 0x30;
+		var digit = code - 0x30;
+		if (total > 900719925474099 || (total === 900719925474099 && digit > 1))
+		{
+			return _Maybe_Nothing;
+		}
+		total = 10 * total + digit;
 	}
 
 	return i == start
@@ -508,13 +494,11 @@ function toInt(str)
  */
 function toFloat(s)
 {
-	// check if it is a hex, octal, or binary number
-	if (s.length === 0 || /[\sxbo]/.test(s))
+	if (s.length === 0 || !/^-?(\d+\.?\d*|\d*\.?\d+)([eE][+-]?\d+)?$/.test(s))
 	{
 		return _Maybe_Nothing;
 	}
 	var n = +s;
-	// faster isNaN check
 	return n === n ? _Maybe_Just(n) : _Maybe_Nothing;
 }
 

@@ -207,13 +207,23 @@ toLower =
   CharFFI.toLower
 
 
-{-| Convert to upper case, according to any locale-specific case mappings. -}
+{-| Convert to upper case, according to any locale-specific case mappings.
+
+**Warning:** Results depend on the user's system locale. The same input may
+produce different output on different machines. Prefer `toUpper` for
+locale-independent behavior.
+-}
 toLocaleUpper : Char -> Char
 toLocaleUpper =
   CharFFI.toLocaleUpper
 
 
-{-| Convert to lower case, according to any locale-specific case mappings. -}
+{-| Convert to lower case, according to any locale-specific case mappings.
+
+**Warning:** Results depend on the user's system locale. The same input may
+produce different output on different machines. Prefer `toLower` for
+locale-independent behavior.
+-}
 toLocaleLower : Char -> Char
 toLocaleLower =
   CharFFI.toLocaleLower
@@ -244,7 +254,7 @@ toCode =
     fromCode -1      == '�'
 
 The full range of unicode is from `0` to `0x10FFFF`. With numbers outside that
-range, you get [the replacement character][fffd].
+range, you get [the replacement character][fffd] (U+FFFD).
 
 [cp]: https://en.wikipedia.org/wiki/Code_point
 [fffd]: https://en.wikipedia.org/wiki/Specials_(Unicode_block)#Replacement_character

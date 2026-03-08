@@ -50,6 +50,8 @@ function length(array)
  */
 var initialize = F3(function(size, offset, func)
 {
+    if (size < 0) { size = 0; }
+    if (size > 67108864) { size = 67108864; }
     var result = new Array(size);
 
     for (var i = 0; i < size; i++)
@@ -254,6 +256,8 @@ var appendN = F3(function(n, dest, source)
 {
     var destLen = dest.length;
     var itemsToCopy = n - destLen;
+
+    if (itemsToCopy < 0) { itemsToCopy = 0; }
 
     if (itemsToCopy > source.length)
     {

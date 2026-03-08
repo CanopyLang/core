@@ -15,7 +15,7 @@ module FFI.Validator exposing
   , custom
   , oneOf
   , nullable
-  , withDefault
+  , permissive
   , atPath
   )
 
@@ -34,16 +34,16 @@ The compiler generates calls to these validators for all FFI function returns.
 @docs record, field
 
 # Combinators
-@docs custom, oneOf, nullable, withDefault, atPath
+@docs custom, oneOf, nullable, permissive, atPath
 
 -}
 
-import Basics exposing (Bool(..), Int, Float, (&&), (||), not)
+import Basics exposing (Bool(..), Int, Float, (+), (&&), (||), (++), not)
 import FFI exposing (FFIError(..), Validated(..))
 import List
 import Maybe exposing (Maybe(..))
 import Result exposing (Result(..))
-import String
+import String exposing (String)
 
 
 {-| A validator is a function that checks a value and returns an error if invalid.
@@ -59,12 +59,15 @@ JavaScript numbers that are whole numbers pass this validation.
     int "" 42 == Nothing
     int "" 3.14 == Just (TypeMismatch { expected = "Int", actual = "Float", path = "" })
 
+**Note:** This is a kernel-replaced function. The Canopy compiler replaces
+the body at code generation time with a JavaScript type check
+(`Number.isInteger`). The Canopy source body is a placeholder that the
+compiler never executes.
+
 -}
 int : Validator Int
 int path value =
-    -- In the generated JS, this becomes:
-    -- Number.isInteger(value) ? null : { tag: 'TypeMismatch', ... }
-    Nothing  -- Kernel function will override
+    Nothing
 
 
 {-| Validate that a value is a float.
@@ -74,10 +77,13 @@ All JavaScript numbers pass this validation.
     float "" 3.14 == Nothing
     float "" "hello" == Just (TypeMismatch { expected = "Float", actual = "String", path = "" })
 
+**Note:** This is a kernel-replaced function. The Canopy compiler replaces
+the body at code generation time with a JavaScript `typeof` check.
+
 -}
 float : Validator Float
 float path value =
-    Nothing  -- Kernel function will override
+    Nothing
 
 
 {-| Validate that a value is a string.
@@ -85,10 +91,13 @@ float path value =
     string "" "hello" == Nothing
     string "" 42 == Just (TypeMismatch { expected = "String", actual = "Int", path = "" })
 
+**Note:** This is a kernel-replaced function. The Canopy compiler replaces
+the body at code generation time with a JavaScript `typeof` check.
+
 -}
 string : Validator String
 string path value =
-    Nothing  -- Kernel function will override
+    Nothing
 
 
 {-| Validate that a value is a boolean.
@@ -96,20 +105,26 @@ string path value =
     bool "" True == Nothing
     bool "" 0 == Just (TypeMismatch { expected = "Bool", actual = "Int", path = "" })
 
+**Note:** This is a kernel-replaced function. The Canopy compiler replaces
+the body at code generation time with a JavaScript `typeof` check.
+
 -}
 bool : Validator Bool
 bool path value =
-    Nothing  -- Kernel function will override
+    Nothing
 
 
 {-| Validate that a value is unit (null/undefined in JS).
 
     unit "" () == Nothing
 
+**Note:** This is a kernel-replaced function. The Canopy compiler replaces
+the body at code generation time with a null/undefined check.
+
 -}
 unit : Validator ()
 unit path value =
-    Nothing  -- Kernel function will override
+    Nothing
 
 
 {-| Validate a list where each element passes the given validator.
@@ -293,26 +308,38 @@ oneOf validators path value =
 
     nullableInt "" null == Nothing  -- uses default 0
 
+**Note:** The null/undefined check only works in JavaScript, where the
+kernel replacement tests `(value == null)` and skips validation for
+null/undefined values (using `defaultValue` instead). In pure Canopy,
+values cannot be null, so we always delegate to the inner validator.
+
 -}
 nullable : a -> Validator a -> Validator a
 nullable defaultValue validator path value =
-    -- In JS: value == null ? null : validator(path, value)
+    -- Pure Canopy: values are never null, so always validate.
+    -- The kernel replacement in JS checks (value == null) and returns
+    -- Nothing (accepting the default) for null/undefined values.
     validator path value
 
 
-{-| Provide a default value for failed validations.
+{-| Suppress validation errors, making the validator always pass.
 
-    withDefault 0 int "" "not an int" == Nothing  -- uses default 0
+When the wrapped validator succeeds, this passes through. When the wrapped
+validator fails, the error is silently discarded. This is useful at FFI
+boundaries where a default value is applied externally and the validation
+error can be safely ignored.
+
+    permissive int "" "not an int" == Nothing  -- error suppressed
 
 -}
-withDefault : a -> Validator a -> Validator a
-withDefault defaultValue validator path value =
+permissive : Validator a -> Validator a
+permissive validator path value =
     case validator path value of
         Nothing ->
             Nothing
 
         Just _ ->
-            Nothing  -- Validation "passes" by using default
+            Nothing
 
 
 {-| Run a validator at a specific path prefix.

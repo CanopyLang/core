@@ -1,6 +1,6 @@
 module FFI exposing
   ( FFIError(..)
-  , Validated
+  , Validated(..)
   , ValidatedTask
   , wrap
   , unwrap
@@ -34,6 +34,7 @@ Every FFI call returns a `Validated` value that has been checked at runtime.
 import Basics exposing (Bool(..), Never)
 import Maybe exposing (Maybe(..))
 import Result exposing (Result(..))
+import String exposing (String)
 
 
 {-| Errors that can occur during FFI calls.
