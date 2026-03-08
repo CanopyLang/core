@@ -10,9 +10,19 @@ import Fuzz exposing (Fuzzer, intRange, map2)
 import Expect
 
 
+fuzz2PairUp : a -> b -> ( a, b )
+fuzz2PairUp a b =
+    ( a, b )
+
+
+fuzz2Unpack : (a -> b -> Expect.Expectation) -> ( a, b ) -> Expect.Expectation
+fuzz2Unpack fn ( a, b ) =
+    fn a b
+
+
 fuzz2 : Fuzzer a -> Fuzzer b -> String -> (a -> b -> Expect.Expectation) -> Test
 fuzz2 fa fb desc fn =
-    fuzz (map2 (\a b -> ( a, b )) fa fb) desc (\( a, b ) -> fn a b)
+    fuzz (map2 fuzz2PairUp fa fb) desc (fuzz2Unpack fn)
 
 
 main : Test

@@ -1,9 +1,20 @@
 module Test.Tuple exposing (main, tests)
 
 import Basics exposing (..)
-import Tuple exposing (..)
+import List
+import Tuple
 import Test exposing (..)
 import Expect
+
+
+extractFirsts : List ( a, b ) -> List a
+extractFirsts items =
+    List.map Tuple.first items
+
+
+extractSeconds : List ( a, b ) -> List b
+extractSeconds items =
+    List.map Tuple.second items
 
 
 main : Test
@@ -16,46 +27,52 @@ tests =
     describe "Tuple Tests"
         [ describe "first"
             [ test "extracts first element" <|
-                \() -> Expect.equal 1 (first ( 1, 2 ))
+                \() -> Expect.equal 1 (Tuple.first ( 1, 2 ))
             , test "extracts first string" <|
-                \() -> Expect.equal "hello" (first ( "hello", 42 ))
+                \() -> Expect.equal "hello" (Tuple.first ( "hello", 42 ))
             ]
         , describe "second"
             [ test "extracts second element" <|
-                \() -> Expect.equal 2 (second ( 1, 2 ))
+                \() -> Expect.equal 2 (Tuple.second ( 1, 2 ))
             , test "extracts second string" <|
-                \() -> Expect.equal "world" (second ( 42, "world" ))
+                \() -> Expect.equal "world" (Tuple.second ( 42, "world" ))
+            ]
+        , describe "first and second as higher-order"
+            [ test "extract firsts from list of tuples" <|
+                \() -> Expect.equal [ 1, 2, 3 ] (extractFirsts [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ])
+            , test "extract seconds from list of tuples" <|
+                \() -> Expect.equal [ "a", "b", "c" ] (extractSeconds [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ])
             ]
         , describe "mapFirst"
             [ test "applies function to first element" <|
-                \() -> Expect.equal ( 5, 1 ) (mapFirst ((*) 5) ( 1, 1 ))
+                \() -> Expect.equal ( 5, 1 ) (Tuple.mapFirst ((*) 5) ( 1, 1 ))
             , test "preserves second element" <|
-                \() -> Expect.equal ( 10, "keep" ) (mapFirst ((*) 2) ( 5, "keep" ))
+                \() -> Expect.equal ( 10, "keep" ) (Tuple.mapFirst ((*) 2) ( 5, "keep" ))
             , test "with string function" <|
-                \() -> Expect.equal ( "AB", 1 ) (mapFirst (\s -> s ++ "B") ( "A", 1 ))
+                \() -> Expect.equal ( "AB", 1 ) (Tuple.mapFirst (\s -> s ++ "B") ( "A", 1 ))
             ]
         , describe "mapSecond"
             [ test "applies function to second element" <|
-                \() -> Expect.equal ( 1, 5 ) (mapSecond ((*) 5) ( 1, 1 ))
+                \() -> Expect.equal ( 1, 5 ) (Tuple.mapSecond ((*) 5) ( 1, 1 ))
             , test "preserves first element" <|
-                \() -> Expect.equal ( "keep", 10 ) (mapSecond ((*) 2) ( "keep", 5 ))
+                \() -> Expect.equal ( "keep", 10 ) (Tuple.mapSecond ((*) 2) ( "keep", 5 ))
             , test "with string function" <|
-                \() -> Expect.equal ( 1, "AB" ) (mapSecond (\s -> s ++ "B") ( 1, "A" ))
+                \() -> Expect.equal ( 1, "AB" ) (Tuple.mapSecond (\s -> s ++ "B") ( 1, "A" ))
             ]
         , describe "pair"
             [ test "creates tuple" <|
-                \() -> Expect.equal ( 1, 2 ) (pair 1 2)
+                \() -> Expect.equal ( 1, 2 ) (Tuple.pair 1 2)
             , test "with strings" <|
-                \() -> Expect.equal ( "a", "b" ) (pair "a" "b")
+                \() -> Expect.equal ( "a", "b" ) (Tuple.pair "a" "b")
             , test "mixed types" <|
-                \() -> Expect.equal ( 42, "answer" ) (pair 42 "answer")
+                \() -> Expect.equal ( 42, "answer" ) (Tuple.pair 42 "answer")
             ]
         , describe "mapBoth"
             [ test "applies both functions" <|
-                \() -> Expect.equal ( 2, "aa" ) (mapBoth ((*) 2) (\s -> s ++ s) ( 1, "a" ))
+                \() -> Expect.equal ( 2, "aa" ) (Tuple.mapBoth ((*) 2) (\s -> s ++ s) ( 1, "a" ))
             , test "identity" <|
-                \() -> Expect.equal ( 3, 4 ) (mapBoth identity identity ( 3, 4 ))
+                \() -> Expect.equal ( 3, 4 ) (Tuple.mapBoth identity identity ( 3, 4 ))
             , test "negate and double" <|
-                \() -> Expect.equal ( -1, 20 ) (mapBoth negate ((*) 2) ( 1, 10 ))
+                \() -> Expect.equal ( -1, 20 ) (Tuple.mapBoth negate ((*) 2) ( 1, 10 ))
             ]
         ]

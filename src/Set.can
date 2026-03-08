@@ -135,21 +135,36 @@ fromList list =
 -}
 foldl : (a -> b -> b) -> b -> Set a -> b
 foldl func initialState (Set_elm_builtin dict) =
-  Dict.foldl (\key _ state -> func key state) initialState dict
+  Dict.foldl (foldlHelper func) initialState dict
+
+
+foldlHelper : (a -> b -> b) -> a -> () -> b -> b
+foldlHelper func key _ state =
+  func key state
 
 
 {-| Fold over the values in a set, in order from highest to lowest.
 -}
 foldr : (a -> b -> b) -> b -> Set a -> b
 foldr func initialState (Set_elm_builtin dict) =
-  Dict.foldr (\key _ state -> func key state) initialState dict
+  Dict.foldr (foldrHelper func) initialState dict
+
+
+foldrHelper : (a -> b -> b) -> a -> () -> b -> b
+foldrHelper func key _ state =
+  func key state
 
 
 {-| Map a function onto a set, creating a new set with no duplicates.
 -}
 map : (comparable -> comparable2) -> Set comparable -> Set comparable2
 map func set =
-  fromList (foldl (\x xs -> func x :: xs) [] set)
+  fromList (foldl (mapHelper func) [] set)
+
+
+mapHelper : (comparable -> comparable2) -> comparable -> List comparable2 -> List comparable2
+mapHelper func x xs =
+  func x :: xs
 
 
 {-| Only keep elements that pass the given test.
@@ -168,7 +183,12 @@ map func set =
 -}
 filter : (comparable -> Bool) -> Set comparable -> Set comparable
 filter isGood (Set_elm_builtin dict) =
-  Set_elm_builtin (Dict.filter (\key _ -> isGood key) dict)
+  Set_elm_builtin (Dict.filter (filterHelper isGood) dict)
+
+
+filterHelper : (comparable -> Bool) -> comparable -> () -> Bool
+filterHelper isGood key _ =
+  isGood key
 
 
 {-| Create two new sets. The first contains all the elements that passed the
@@ -178,6 +198,11 @@ partition : (comparable -> Bool) -> Set comparable -> (Set comparable, Set compa
 partition isGood (Set_elm_builtin dict) =
   let
     (dict1, dict2) =
-      Dict.partition (\key _ -> isGood key) dict
+      Dict.partition (partitionHelper isGood) dict
   in
     (Set_elm_builtin dict1, Set_elm_builtin dict2)
+
+
+partitionHelper : (comparable -> Bool) -> comparable -> () -> Bool
+partitionHelper isGood key _ =
+  isGood key

@@ -439,14 +439,24 @@ Preference is given to values in the first dictionary.
 -}
 intersect : Dict comparable v -> Dict comparable v -> Dict comparable v
 intersect t1 t2 =
-  filter (\k _ -> member k t2) t1
+  filter (intersectHelper t2) t1
+
+
+intersectHelper : Dict comparable v -> comparable -> v -> Bool
+intersectHelper t2 k _ =
+  member k t2
 
 
 {-| Keep a key-value pair when its key does not appear in the second dictionary.
 -}
 diff : Dict comparable a -> Dict comparable b -> Dict comparable a
 diff t1 t2 =
-  foldl (\k v t -> remove k t) t1 t2
+  foldl diffHelper t1 t2
+
+
+diffHelper : comparable -> b -> Dict comparable a -> Dict comparable a
+diffHelper k v t =
+  remove k t
 
 
 {-| The most general way of combining two dictionaries. You provide three
@@ -469,25 +479,32 @@ merge
   -> result
 merge leftStep bothStep rightStep leftDict rightDict initialResult =
   let
-    stepState rKey rValue (list, result) =
-      case list of
-        [] ->
-          (list, rightStep rKey rValue result)
-
-        (lKey, lValue) :: rest ->
-          if lKey < rKey then
-            stepState rKey rValue (rest, leftStep lKey lValue result)
-
-          else if lKey > rKey then
-            (list, rightStep rKey rValue result)
-
-          else
-            (rest, bothStep lKey lValue rValue result)
-
     (leftovers, intermediateResult) =
-      foldl stepState (toList leftDict, initialResult) rightDict
+      foldl (mergeStepState leftStep bothStep rightStep) (toList leftDict, initialResult) rightDict
   in
-    List.foldl (\(k,v) result -> leftStep k v result) intermediateResult leftovers
+    List.foldl (mergeLeftovers leftStep) intermediateResult leftovers
+
+
+mergeStepState : (comparable -> a -> result -> result) -> (comparable -> a -> b -> result -> result) -> (comparable -> b -> result -> result) -> comparable -> b -> (List (comparable, a), result) -> (List (comparable, a), result)
+mergeStepState leftStep bothStep rightStep rKey rValue (list, result) =
+  case list of
+    [] ->
+      (list, rightStep rKey rValue result)
+
+    (lKey, lValue) :: rest ->
+      if lKey < rKey then
+        mergeStepState leftStep bothStep rightStep rKey rValue (rest, leftStep lKey lValue result)
+
+      else if lKey > rKey then
+        (list, rightStep rKey rValue result)
+
+      else
+        (rest, bothStep lKey lValue rValue result)
+
+
+mergeLeftovers : (comparable -> a -> result -> result) -> (comparable, a) -> result -> result
+mergeLeftovers leftStep (k,v) result =
+  leftStep k v result
 
 
 
@@ -557,7 +574,12 @@ foldr func acc t =
 {-| Keep only the key-value pairs that pass the given test. -}
 filter : (comparable -> v -> Bool) -> Dict comparable v -> Dict comparable v
 filter isGood dict =
-  foldl (\k v d -> if isGood k v then insert k v d else d) empty dict
+  foldl (filterHelper isGood) empty dict
+
+
+filterHelper : (comparable -> v -> Bool) -> comparable -> v -> Dict comparable v -> Dict comparable v
+filterHelper isGood k v d =
+  if isGood k v then insert k v d else d
 
 
 {-| Partition a dictionary according to some test. The first dictionary
@@ -566,15 +588,16 @@ the pairs that did not.
 -}
 partition : (comparable -> v -> Bool) -> Dict comparable v -> (Dict comparable v, Dict comparable v)
 partition isGood dict =
-  let
-    add key value (t1, t2) =
-      if isGood key value then
-        (insert key value t1, t2)
+  foldl (partitionHelper isGood) (empty, empty) dict
 
-      else
-        (t1, insert key value t2)
-  in
-    foldl add (empty, empty) dict
+
+partitionHelper : (comparable -> v -> Bool) -> comparable -> v -> (Dict comparable v, Dict comparable v) -> (Dict comparable v, Dict comparable v)
+partitionHelper isGood key value (t1, t2) =
+  if isGood key value then
+    (insert key value t1, t2)
+
+  else
+    (t1, insert key value t2)
 
 
 -- LISTS
@@ -586,7 +609,12 @@ partition isGood dict =
 -}
 keys : Dict k v -> List k
 keys dict =
-  foldr (\key value keyList -> key :: keyList) [] dict
+  foldr keysHelper [] dict
+
+
+keysHelper : k -> v -> List k -> List k
+keysHelper key value keyList =
+  key :: keyList
 
 
 {-| Get all of the values in a dictionary, in the order of their keys.
@@ -595,16 +623,31 @@ keys dict =
 -}
 values : Dict k v -> List v
 values dict =
-  foldr (\key value valueList -> value :: valueList) [] dict
+  foldr valuesHelper [] dict
+
+
+valuesHelper : k -> v -> List v -> List v
+valuesHelper key value valueList =
+  value :: valueList
 
 
 {-| Convert a dictionary into an association list of key-value pairs, sorted by keys. -}
 toList : Dict k v -> List (k,v)
 toList dict =
-  foldr (\key value list -> (key,value) :: list) [] dict
+  foldr toListHelper [] dict
+
+
+toListHelper : k -> v -> List (k,v) -> List (k,v)
+toListHelper key value list =
+  (key,value) :: list
 
 
 {-| Convert an association list into a dictionary. -}
 fromList : List (comparable,v) -> Dict comparable v
 fromList assocs =
-  List.foldl (\(key,value) dict -> insert key value dict) empty assocs
+  List.foldl fromListHelper empty assocs
+
+
+fromListHelper : (comparable,v) -> Dict comparable v -> Dict comparable v
+fromListHelper (key,value) dict =
+  insert key value dict

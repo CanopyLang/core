@@ -262,29 +262,41 @@ tests =
 -- NUMBER HELPERS
 
 
+goodIntExpect : String -> Int -> () -> Expect.Expectation
+goodIntExpect str int () =
+    Expect.equal (Just int) (String.toInt str)
+
+
 goodInt : String -> Int -> Test
 goodInt str int =
-    test str <| \_ ->
-        Expect.equal (Just int) (String.toInt str)
+    test str <| goodIntExpect str int
+
+
+badIntExpect : String -> () -> Expect.Expectation
+badIntExpect str () =
+    Expect.equal Nothing (String.toInt str)
 
 
 badInt : String -> Test
 badInt str =
-    test str <| \_ ->
-        Expect.equal
-            Nothing
-            (String.toInt str)
+    test str <| badIntExpect str
+
+
+goodFloatExpect : String -> Float -> () -> Expect.Expectation
+goodFloatExpect str float () =
+    Expect.equal (Just float) (String.toFloat str)
 
 
 goodFloat : String -> Float -> Test
 goodFloat str float =
-    test str <| \_ ->
-        Expect.equal (Just float) (String.toFloat str)
+    test str <| goodFloatExpect str float
+
+
+badFloatExpect : String -> () -> Expect.Expectation
+badFloatExpect str () =
+    Expect.equal Nothing (String.toFloat str)
 
 
 badFloat : String -> Test
 badFloat str =
-    test str <| \_ ->
-        Expect.equal
-            Nothing
-            (String.toFloat str)
+    test str <| badFloatExpect str
