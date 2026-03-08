@@ -1,0 +1,188 @@
+module Test.FFI exposing (main, tests)
+
+import Basics exposing (..)
+import FFI exposing (FFIError(..), Validated(..))
+import Maybe exposing (Maybe(..))
+import Result exposing (Result(..))
+import Test exposing (..)
+import Expect
+
+
+main : Test
+main =
+    tests
+
+
+sampleError : FFIError
+sampleError =
+    TypeMismatch { expected = "Int", actual = "String", path = "root" }
+
+
+tests : Test
+tests =
+    describe "FFI"
+        [ wrapTests
+        , unwrapTests
+        , validateTests
+        , validateTaskTests
+        , mapValidatedTests
+        , andThenValidatedTests
+        , toResultTests
+        , fromResultTests
+        , errorConstructorTests
+        ]
+
+
+wrapTests : Test
+wrapTests =
+    describe "wrap"
+        [ test "wraps int" <| \() ->
+            Expect.equal (Valid 42) (FFI.wrap 42)
+        , test "wraps string" <| \() ->
+            Expect.equal (Valid "hello") (FFI.wrap "hello")
+        , test "wraps list" <| \() ->
+            Expect.equal (Valid [1, 2, 3]) (FFI.wrap [1, 2, 3])
+        ]
+
+
+unwrapTests : Test
+unwrapTests =
+    describe "unwrap"
+        [ test "Valid to Just" <| \() ->
+            Expect.equal (Just 42) (FFI.unwrap (Valid 42))
+        , test "Invalid to Nothing" <| \() ->
+            Expect.equal Nothing (FFI.unwrap (Invalid sampleError))
+        ]
+
+
+validateTests : Test
+validateTests =
+    describe "validate"
+        [ test "passes when validator returns Nothing" <| \() ->
+            Expect.equal (Valid 42) (FFI.validate (\_ -> Nothing) 42)
+        , test "fails when validator returns Just error" <| \() ->
+            Expect.equal (Invalid sampleError) (FFI.validate (\_ -> Just sampleError) 42)
+        , test "passes value to validator" <| \() ->
+            let
+                checkPositive n =
+                    if n > 0 then Nothing
+                    else Just (ValidationFailed { message = "not positive", path = "" })
+            in
+            Expect.equal (Valid 5) (FFI.validate checkPositive 5)
+        , test "fails with validator error" <| \() ->
+            let
+                checkPositive n =
+                    if n > 0 then Nothing
+                    else Just (ValidationFailed { message = "not positive", path = "" })
+            in
+            Expect.equal
+                (Invalid (ValidationFailed { message = "not positive", path = "" }))
+                (FFI.validate checkPositive -1)
+        ]
+
+
+validateTaskTests : Test
+validateTaskTests =
+    describe "validateTask"
+        [ test "passes valid Ok result" <| \() ->
+            Expect.equal
+                (Valid (Ok 42))
+                (FFI.validateTask (\_ -> Nothing) (Valid (Ok 42)))
+        , test "passes Err result without validating" <| \() ->
+            Expect.equal
+                (Valid (Err "oops"))
+                (FFI.validateTask (\_ -> Just sampleError) (Valid (Err "oops")))
+        , test "fails Invalid input" <| \() ->
+            Expect.equal
+                (Invalid sampleError)
+                (FFI.validateTask (\_ -> Nothing) (Invalid sampleError))
+        , test "fails Ok value that doesn't validate" <| \() ->
+            Expect.equal
+                (Invalid sampleError)
+                (FFI.validateTask (\_ -> Just sampleError) (Valid (Ok 42)))
+        ]
+
+
+mapValidatedTests : Test
+mapValidatedTests =
+    describe "mapValidated"
+        [ test "maps Valid" <| \() ->
+            Expect.equal (Valid 43) (FFI.mapValidated ((+) 1) (Valid 42))
+        , test "preserves Invalid" <| \() ->
+            Expect.equal (Invalid sampleError) (FFI.mapValidated ((+) 1) (Invalid sampleError))
+        ]
+
+
+andThenValidatedTests : Test
+andThenValidatedTests =
+    describe "andThenValidated"
+        [ test "chains Valid" <| \() ->
+            Expect.equal (Valid 43)
+                (FFI.andThenValidated (\x -> Valid (x + 1)) (Valid 42))
+        , test "chains to Invalid" <| \() ->
+            Expect.equal (Invalid sampleError)
+                (FFI.andThenValidated (\_ -> Invalid sampleError) (Valid 42))
+        , test "preserves initial Invalid" <| \() ->
+            Expect.equal (Invalid sampleError)
+                (FFI.andThenValidated (\x -> Valid (x + 1)) (Invalid sampleError))
+        ]
+
+
+toResultTests : Test
+toResultTests =
+    describe "toResult"
+        [ test "Valid to Ok" <| \() ->
+            Expect.equal (Ok 42) (FFI.toResult (Valid 42))
+        , test "Invalid to Err" <| \() ->
+            Expect.equal (Err sampleError) (FFI.toResult (Invalid sampleError))
+        ]
+
+
+fromResultTests : Test
+fromResultTests =
+    describe "fromResult"
+        [ test "Ok to Valid" <| \() ->
+            Expect.equal (Valid 42) (FFI.fromResult (Ok 42))
+        , test "Err to Invalid" <| \() ->
+            Expect.equal (Invalid sampleError) (FFI.fromResult (Err sampleError))
+        , test "roundtrip Valid" <| \() ->
+            Expect.equal (Valid 42) (FFI.fromResult (FFI.toResult (Valid 42)))
+        , test "roundtrip Invalid" <| \() ->
+            Expect.equal (Invalid sampleError) (FFI.fromResult (FFI.toResult (Invalid sampleError)))
+        ]
+
+
+errorConstructorTests : Test
+errorConstructorTests =
+    describe "FFIError constructors"
+        [ test "TypeMismatch" <| \() ->
+            let
+                err = TypeMismatch { expected = "Int", actual = "String", path = "x" }
+            in
+            Expect.equal (Invalid err) (Invalid (TypeMismatch { expected = "Int", actual = "String", path = "x" }))
+        , test "NullValue" <| \() ->
+            let
+                err = NullValue { path = "x.y" }
+            in
+            Expect.equal (Invalid err) (Invalid (NullValue { path = "x.y" }))
+        , test "UndefinedValue" <| \() ->
+            let
+                err = UndefinedValue { path = "root" }
+            in
+            Expect.equal (Invalid err) (Invalid (UndefinedValue { path = "root" }))
+        , test "OutOfBounds" <| \() ->
+            let
+                err = OutOfBounds { value = "256", min = "0", max = "255", path = "byte" }
+            in
+            Expect.equal (Invalid err) (Invalid (OutOfBounds { value = "256", min = "0", max = "255", path = "byte" }))
+        , test "InvalidStructure" <| \() ->
+            let
+                err = InvalidStructure { expected = "record", actual = "array", path = "" }
+            in
+            Expect.equal (Invalid err) (Invalid (InvalidStructure { expected = "record", actual = "array", path = "" }))
+        , test "ValidationFailed" <| \() ->
+            let
+                err = ValidationFailed { message = "too big", path = "size" }
+            in
+            Expect.equal (Invalid err) (Invalid (ValidationFailed { message = "too big", path = "size" }))
+        ]

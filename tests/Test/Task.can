@@ -1,0 +1,149 @@
+module Test.Task exposing (main, tests)
+
+import Basics exposing (..)
+import String
+import Task
+import Test exposing (..)
+import Expect
+
+
+main : Test
+main =
+    tests
+
+
+tests : Test
+tests =
+    describe "Task"
+        [ succeedTests
+        , failTests
+        , mapTests
+        , mapNTests
+        , andThenTests
+        , onErrorTests
+        , mapErrorTests
+        , sequenceTests
+        ]
+
+
+succeedTests : Test
+succeedTests =
+    describe "succeed"
+        [ asyncTest "succeed produces value"
+            (Task.succeed 42
+                |> Task.map (\v -> Expect.equal 42 v))
+        , asyncTest "succeed with string"
+            (Task.succeed "hello"
+                |> Task.map (\v -> Expect.equal "hello" v))
+        ]
+
+
+failTests : Test
+failTests =
+    describe "fail"
+        [ asyncTest "fail can be recovered with onError"
+            (Task.fail "oops"
+                |> Task.onError (\err -> Task.succeed (Expect.equal "oops" err)))
+        ]
+
+
+mapTests : Test
+mapTests =
+    describe "map"
+        [ asyncTest "map transforms value"
+            (Task.succeed 21
+                |> Task.map ((*) 2)
+                |> Task.map (\v -> Expect.equal 42 v))
+        , asyncTest "map chains"
+            (Task.succeed 1
+                |> Task.map ((+) 1)
+                |> Task.map ((+) 1)
+                |> Task.map (\v -> Expect.equal 3 v))
+        ]
+
+
+mapNTests : Test
+mapNTests =
+    describe "mapN"
+        [ asyncTest "map2"
+            (Task.map2 (+) (Task.succeed 1) (Task.succeed 2)
+                |> Task.map (\v -> Expect.equal 3 v))
+        , asyncTest "map3"
+            (Task.map3 (\a b c -> a + b + c) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3)
+                |> Task.map (\v -> Expect.equal 6 v))
+        , asyncTest "map4"
+            (Task.map4 (\a b c d -> a + b + c + d) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3) (Task.succeed 4)
+                |> Task.map (\v -> Expect.equal 10 v))
+        , asyncTest "map5"
+            (Task.map5 (\a b c d e -> a + b + c + d + e) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3) (Task.succeed 4) (Task.succeed 5)
+                |> Task.map (\v -> Expect.equal 15 v))
+        ]
+
+
+andThenTests : Test
+andThenTests =
+    describe "andThen"
+        [ asyncTest "chains succeed"
+            (Task.succeed 1
+                |> Task.andThen (\a -> Task.succeed (a + 1))
+                |> Task.map (\v -> Expect.equal 2 v))
+        , asyncTest "chains to fail"
+            (Task.succeed 1
+                |> Task.andThen (\_ -> Task.fail "error")
+                |> Task.onError (\err -> Task.succeed (Expect.equal "error" err)))
+        , asyncTest "does not chain on fail"
+            (Task.fail "first"
+                |> Task.andThen (\_ -> Task.fail "second")
+                |> Task.onError (\err -> Task.succeed (Expect.equal "first" err)))
+        ]
+
+
+onErrorTests : Test
+onErrorTests =
+    describe "onError"
+        [ asyncTest "recovers from failure"
+            (Task.fail "oops"
+                |> Task.onError (\_ -> Task.succeed 42)
+                |> Task.map (\v -> Expect.equal 42 v))
+        , asyncTest "ignores success"
+            (Task.succeed 42
+                |> Task.onError (\_ -> Task.succeed 0)
+                |> Task.map (\v -> Expect.equal 42 v))
+        , asyncTest "can re-fail"
+            (Task.fail "first"
+                |> Task.onError (\_ -> Task.fail "second")
+                |> Task.onError (\err -> Task.succeed (Expect.equal "second" err)))
+        ]
+
+
+mapErrorTests : Test
+mapErrorTests =
+    describe "mapError"
+        [ asyncTest "transforms error"
+            (Task.fail "abc"
+                |> Task.mapError String.length
+                |> Task.onError (\len -> Task.succeed (Expect.equal 3 len)))
+        , asyncTest "ignores success"
+            (Task.succeed 42
+                |> Task.mapError (\_ -> TestException "transformed")
+                |> Task.map (\v -> Expect.equal 42 v))
+        ]
+
+
+sequenceTests : Test
+sequenceTests =
+    describe "sequence"
+        [ asyncTest "empty sequence"
+            (Task.sequence []
+                |> Task.map (\v -> Expect.equal [] v))
+        , asyncTest "single task"
+            (Task.sequence [Task.succeed 1]
+                |> Task.map (\v -> Expect.equal [1] v))
+        , asyncTest "multiple tasks"
+            (Task.sequence [Task.succeed 1, Task.succeed 2, Task.succeed 3]
+                |> Task.map (\v -> Expect.equal [1, 2, 3] v))
+        , asyncTest "fails on first failure"
+            (Task.sequence [Task.succeed 1, Task.fail "oops", Task.succeed 3]
+                |> Task.map (\_ -> Expect.fail "sequence should have failed but succeeded")
+                |> Task.onError (\err -> Task.succeed (Expect.equal "oops" err)))
+        ]

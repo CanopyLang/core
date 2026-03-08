@@ -1,0 +1,260 @@
+module Test.FFIValidator exposing (main, tests)
+
+import Basics exposing (..)
+import FFI exposing (FFIError(..), Validated(..))
+import FFI.Validator as V
+import Maybe exposing (Maybe(..))
+import Result exposing (Result(..))
+import String
+import Test exposing (..)
+import Expect
+
+
+main : Test
+main =
+    tests
+
+
+tests : Test
+tests =
+    describe "FFI.Validator"
+        [ listTests
+        , maybeTests
+        , resultTests
+        , tuple2Tests
+        , tuple3Tests
+        , recordTests
+        , customTests
+        , oneOfTests
+        , nullableTests
+        , permissiveTests
+        , atPathTests
+        ]
+
+
+alwaysValid : V.Validator a
+alwaysValid path value =
+    Nothing
+
+
+alwaysFail : V.Validator a
+alwaysFail path value =
+    Just (ValidationFailed { message = "always fails", path = path })
+
+
+listTests : Test
+listTests =
+    describe "list"
+        [ test "empty list passes" <| \() ->
+            Expect.equal Nothing (V.list alwaysValid "" [])
+        , test "valid elements pass" <| \() ->
+            Expect.equal Nothing (V.list alwaysValid "" [1, 2, 3])
+        , test "failing element returns error" <| \() ->
+            case V.list alwaysFail "" [1] of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected validation error"
+        , test "error includes index path" <| \() ->
+            case V.list alwaysFail "" [1] of
+                Just (ValidationFailed r) ->
+                    Expect.equal True (String.contains "[0]" r.path)
+                _ -> Expect.fail "expected ValidationFailed"
+        , test "second element failure" <| \() ->
+            let
+                failOnTwo path value =
+                    if value == 2 then Just (ValidationFailed { message = "bad", path = path })
+                    else Nothing
+            in
+            case V.list failOnTwo "" [1, 2, 3] of
+                Just (ValidationFailed r) ->
+                    Expect.equal True (String.contains "[1]" r.path)
+                _ -> Expect.fail "expected ValidationFailed at index 1"
+        ]
+
+
+maybeTests : Test
+maybeTests =
+    describe "maybe"
+        [ test "Nothing passes" <| \() ->
+            Expect.equal Nothing (V.maybe alwaysFail "" Nothing)
+        , test "Just valid passes" <| \() ->
+            Expect.equal Nothing (V.maybe alwaysValid "" (Just 42))
+        , test "Just invalid fails" <| \() ->
+            case V.maybe alwaysFail "" (Just 42) of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error for invalid Just"
+        ]
+
+
+resultTests : Test
+resultTests =
+    describe "result"
+        [ test "Ok valid passes" <| \() ->
+            Expect.equal Nothing (V.result alwaysValid alwaysValid "" (Ok 42))
+        , test "Err valid passes" <| \() ->
+            Expect.equal Nothing (V.result alwaysValid alwaysValid "" (Err "oops"))
+        , test "Ok invalid fails" <| \() ->
+            case V.result alwaysValid alwaysFail "" (Ok 42) of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error for invalid Ok"
+        , test "Err invalid fails" <| \() ->
+            case V.result alwaysFail alwaysValid "" (Err "oops") of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error for invalid Err"
+        ]
+
+
+tuple2Tests : Test
+tuple2Tests =
+    describe "tuple2"
+        [ test "both valid" <| \() ->
+            Expect.equal Nothing (V.tuple2 alwaysValid alwaysValid "" (1, 2))
+        , test "first invalid" <| \() ->
+            case V.tuple2 alwaysFail alwaysValid "" (1, 2) of
+                Just (ValidationFailed r) ->
+                    Expect.equal True (String.contains "._0" r.path)
+                _ -> Expect.fail "expected error for first element"
+        , test "second invalid" <| \() ->
+            case V.tuple2 alwaysValid alwaysFail "" (1, 2) of
+                Just (ValidationFailed r) ->
+                    Expect.equal True (String.contains "._1" r.path)
+                _ -> Expect.fail "expected error for second element"
+        ]
+
+
+tuple3Tests : Test
+tuple3Tests =
+    describe "tuple3"
+        [ test "all valid" <| \() ->
+            Expect.equal Nothing (V.tuple3 alwaysValid alwaysValid alwaysValid "" (1, 2, 3))
+        , test "first invalid" <| \() ->
+            case V.tuple3 alwaysFail alwaysValid alwaysValid "" (1, 2, 3) of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error"
+        , test "second invalid" <| \() ->
+            case V.tuple3 alwaysValid alwaysFail alwaysValid "" (1, 2, 3) of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error"
+        , test "third invalid" <| \() ->
+            case V.tuple3 alwaysValid alwaysValid alwaysFail "" (1, 2, 3) of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error"
+        ]
+
+
+recordTests : Test
+recordTests =
+    describe "record and field"
+        [ test "empty record passes" <| \() ->
+            Expect.equal Nothing (V.record "" { name = "test" })
+        , test "record with valid field passes" <| \() ->
+            let
+                validator =
+                    V.record
+                        |> V.field "name" .name alwaysValid
+            in
+            Expect.equal Nothing (validator "" { name = "test" })
+        , test "record with invalid field fails" <| \() ->
+            let
+                validator =
+                    V.record
+                        |> V.field "name" .name alwaysFail
+            in
+            case validator "" { name = "test" } of
+                Just (ValidationFailed r) ->
+                    Expect.equal True (String.contains ".name" r.path)
+                _ -> Expect.fail "expected error with field path"
+        , test "record with multiple fields" <| \() ->
+            let
+                validator =
+                    V.record
+                        |> V.field "name" .name alwaysValid
+                        |> V.field "age" .age alwaysValid
+            in
+            Expect.equal Nothing (validator "" { name = "test", age = 25 })
+        , test "second field invalid" <| \() ->
+            let
+                validator =
+                    V.record
+                        |> V.field "name" .name alwaysValid
+                        |> V.field "age" .age alwaysFail
+            in
+            case validator "" { name = "test", age = 25 } of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error for invalid age"
+        ]
+
+
+customTests : Test
+customTests =
+    describe "custom"
+        [ test "predicate true passes" <| \() ->
+            Expect.equal Nothing (V.custom (\n -> n > 0) "positive" "" 5)
+        , test "predicate false fails" <| \() ->
+            case V.custom (\n -> n > 0) "positive" "" -1 of
+                Just (ValidationFailed r) ->
+                    Expect.equal True (String.contains "positive" r.message)
+                _ -> Expect.fail "expected ValidationFailed"
+        , test "path is preserved" <| \() ->
+            case V.custom (\_ -> False) "always" "root.x" 1 of
+                Just (ValidationFailed r) ->
+                    Expect.equal "root.x" r.path
+                _ -> Expect.fail "expected error"
+        ]
+
+
+oneOfTests : Test
+oneOfTests =
+    describe "oneOf"
+        [ test "empty list fails" <| \() ->
+            case V.oneOf [] "" 42 of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error for empty oneOf"
+        , test "first matches" <| \() ->
+            Expect.equal Nothing (V.oneOf [alwaysValid] "" 42)
+        , test "second matches" <| \() ->
+            Expect.equal Nothing (V.oneOf [alwaysFail, alwaysValid] "" 42)
+        , test "none match" <| \() ->
+            case V.oneOf [alwaysFail, alwaysFail] "" 42 of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected error when none match"
+        ]
+
+
+nullableTests : Test
+nullableTests =
+    describe "nullable"
+        [ test "delegates to inner validator (null check is JS kernel-only)" <| \() ->
+            case V.nullable 0 alwaysFail "" 42 of
+                Just _ -> Expect.pass
+                Nothing -> Expect.fail "expected inner validator to run"
+        , test "passes when inner validator passes" <| \() ->
+            Expect.equal Nothing (V.nullable 0 alwaysValid "" 42)
+        ]
+
+
+permissiveTests : Test
+permissiveTests =
+    describe "permissive"
+        [ test "valid value passes through" <| \() ->
+            Expect.equal Nothing (V.permissive alwaysValid "" 42)
+        , test "invalid value suppressed" <| \() ->
+            Expect.equal Nothing (V.permissive alwaysFail "" 42)
+        ]
+
+
+atPathTests : Test
+atPathTests =
+    describe "atPath"
+        [ test "prepends prefix to empty base" <| \() ->
+            case V.atPath "user" alwaysFail "" 42 of
+                Just (ValidationFailed r) ->
+                    Expect.equal "user" r.path
+                _ -> Expect.fail "expected error with path"
+        , test "prepends prefix to existing base" <| \() ->
+            case V.atPath "name" alwaysFail "root" 42 of
+                Just (ValidationFailed r) ->
+                    Expect.equal "root.name" r.path
+                _ -> Expect.fail "expected error with combined path"
+        , test "passes when validator passes" <| \() ->
+            Expect.equal Nothing (V.atPath "x" alwaysValid "" 42)
+        ]
