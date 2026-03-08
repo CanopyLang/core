@@ -17,29 +17,45 @@ tests =
         [ describe "first"
             [ test "extracts first element" <|
                 \() -> Expect.equal 1 (first ( 1, 2 ))
+            , test "extracts first string" <|
+                \() -> Expect.equal "hello" (first ( "hello", 42 ))
             ]
         , describe "second"
             [ test "extracts second element" <|
                 \() -> Expect.equal 2 (second ( 1, 2 ))
+            , test "extracts second string" <|
+                \() -> Expect.equal "world" (second ( 42, "world" ))
             ]
         , describe "mapFirst"
             [ test "applies function to first element" <|
                 \() -> Expect.equal ( 5, 1 ) (mapFirst ((*) 5) ( 1, 1 ))
+            , test "preserves second element" <|
+                \() -> Expect.equal ( 10, "keep" ) (mapFirst ((*) 2) ( 5, "keep" ))
+            , test "with string function" <|
+                \() -> Expect.equal ( "AB", 1 ) (mapFirst (\s -> s ++ "B") ( "A", 1 ))
             ]
         , describe "mapSecond"
             [ test "applies function to second element" <|
                 \() -> Expect.equal ( 1, 5 ) (mapSecond ((*) 5) ( 1, 1 ))
+            , test "preserves first element" <|
+                \() -> Expect.equal ( "keep", 10 ) (mapSecond ((*) 2) ( "keep", 5 ))
+            , test "with string function" <|
+                \() -> Expect.equal ( 1, "AB" ) (mapSecond (\s -> s ++ "B") ( 1, "A" ))
             ]
         , describe "pair"
             [ test "creates tuple" <|
                 \() -> Expect.equal ( 1, 2 ) (pair 1 2)
             , test "with strings" <|
                 \() -> Expect.equal ( "a", "b" ) (pair "a" "b")
+            , test "mixed types" <|
+                \() -> Expect.equal ( 42, "answer" ) (pair 42 "answer")
             ]
         , describe "mapBoth"
             [ test "applies both functions" <|
                 \() -> Expect.equal ( 2, "aa" ) (mapBoth ((*) 2) (\s -> s ++ s) ( 1, "a" ))
             , test "identity" <|
                 \() -> Expect.equal ( 3, 4 ) (mapBoth identity identity ( 3, 4 ))
+            , test "negate and double" <|
+                \() -> Expect.equal ( -1, 20 ) (mapBoth negate ((*) 2) ( 1, 10 ))
             ]
         ]

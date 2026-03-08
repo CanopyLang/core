@@ -14,6 +14,11 @@ animals =
     Dict.fromList [ ( "Tom", "cat" ), ( "Jerry", "mouse" ) ]
 
 
+manyEntries : Dict.Dict Int Int
+manyEntries =
+    Dict.fromList (List.map (\i -> ( i, i * 10 )) (List.range 1 20))
+
+
 main : Test
 main =
     tests
@@ -129,6 +134,209 @@ tests =
                 , test "fromList duplicate keys keeps last" <| \() ->
                     Expect.equal (Just "b") (Dict.get "x" (Dict.fromList [("x", "a"), ("x", "b")]))
                 ]
+
+        isEmptyTests =
+            describe "isEmpty Tests"
+                [ test "isEmpty on empty" <| \() -> Expect.equal True (Dict.isEmpty Dict.empty)
+                , test "isEmpty on non-empty" <| \() -> Expect.equal False (Dict.isEmpty animals)
+                , test "isEmpty after removing all" <| \() ->
+                    Expect.equal True (Dict.isEmpty (Dict.remove "Tom" (Dict.remove "Jerry" animals)))
+                ]
+
+        updateTests =
+            describe "update Tests"
+                [ test "update insert into empty" <| \() ->
+                    Expect.equal (Dict.singleton "k" "v")
+                        (Dict.update "k" (\_ -> Just "v") Dict.empty)
+                , test "update modify existing" <| \() ->
+                    Expect.equal (Just "CAT")
+                        (Dict.get "Tom" (Dict.update "Tom" (Maybe.map String.toUpper) animals))
+                , test "update remove via Nothing" <| \() ->
+                    Expect.equal Nothing
+                        (Dict.get "Tom" (Dict.update "Tom" (\_ -> Nothing) animals))
+                , test "update non-existent key with Nothing" <| \() ->
+                    Expect.equal animals
+                        (Dict.update "Spike" (\_ -> Nothing) animals)
+                ]
+
+        memberTests =
+            describe "member Tests"
+                [ test "member found" <| \() -> Expect.equal True (Dict.member "Tom" animals)
+                , test "member not found" <| \() -> Expect.equal False (Dict.member "Spike" animals)
+                , test "member empty" <| \() -> Expect.equal False (Dict.member "x" Dict.empty)
+                ]
+
+        largeTreeTests =
+            let
+                bigDict =
+                    Dict.fromList (List.map (\i -> ( i, i * 10 )) (List.range 1 50))
+
+                reverseBigDict =
+                    Dict.fromList (List.map (\i -> ( i, i * 10 )) (List.reverse (List.range 1 50)))
+            in
+            describe "Large Tree Tests"
+                [ test "insert many preserves size" <| \() ->
+                    Expect.equal 50 (Dict.size bigDict)
+                , test "insert reverse order preserves size" <| \() ->
+                    Expect.equal 50 (Dict.size reverseBigDict)
+                , test "remove from large dict" <| \() ->
+                    Expect.equal 49 (Dict.size (Dict.remove 25 bigDict))
+                , test "remove first from large dict" <| \() ->
+                    Expect.equal 49 (Dict.size (Dict.remove 1 bigDict))
+                , test "remove last from large dict" <| \() ->
+                    Expect.equal 49 (Dict.size (Dict.remove 50 bigDict))
+                , test "remove non-existent from large dict" <| \() ->
+                    Expect.equal 50 (Dict.size (Dict.remove 999 bigDict))
+                , test "remove multiple from large dict" <| \() ->
+                    Expect.equal 45
+                        (Dict.size (Dict.remove 5 (Dict.remove 10 (Dict.remove 15 (Dict.remove 20 (Dict.remove 25 bigDict))))))
+                , test "keys of large dict are sorted" <| \() ->
+                    Expect.equal (List.range 1 50) (Dict.keys bigDict)
+                , test "values of large dict" <| \() ->
+                    Expect.equal (List.map (\i -> i * 10) (List.range 1 50)) (Dict.values bigDict)
+                , test "map over large dict" <| \() ->
+                    Expect.equal (List.map (\i -> ( i, i * 20 )) (List.range 1 50))
+                        (Dict.toList (Dict.map (\k v -> v * 2) bigDict))
+                , test "foldl sum over large dict" <| \() ->
+                    Expect.equal 1275
+                        (Dict.foldl (\k v acc -> acc + k) 0 bigDict)
+                , test "foldr sum over large dict" <| \() ->
+                    Expect.equal 1275
+                        (Dict.foldr (\k v acc -> acc + k) 0 bigDict)
+                , test "filter large dict" <| \() ->
+                    Expect.equal 25
+                        (Dict.size (Dict.filter (\k v -> k <= 25) bigDict))
+                , test "partition large dict" <| \() ->
+                    let
+                        ( left, right ) = Dict.partition (\k v -> k <= 25) bigDict
+                    in
+                    Expect.equal ( 25, 25 ) ( Dict.size left, Dict.size right )
+                , test "union large dicts" <| \() ->
+                    let
+                        d1 = Dict.fromList (List.map (\i -> ( i, i )) (List.range 1 30))
+                        d2 = Dict.fromList (List.map (\i -> ( i, i )) (List.range 20 50))
+                    in
+                    Expect.equal 50 (Dict.size (Dict.union d1 d2))
+                , test "intersect large dicts" <| \() ->
+                    let
+                        d1 = Dict.fromList (List.map (\i -> ( i, i )) (List.range 1 30))
+                        d2 = Dict.fromList (List.map (\i -> ( i, i )) (List.range 20 50))
+                    in
+                    Expect.equal 11 (Dict.size (Dict.intersect d1 d2))
+                , test "diff large dicts" <| \() ->
+                    let
+                        d1 = Dict.fromList (List.map (\i -> ( i, i )) (List.range 1 30))
+                        d2 = Dict.fromList (List.map (\i -> ( i, i )) (List.range 20 50))
+                    in
+                    Expect.equal 19 (Dict.size (Dict.diff d1 d2))
+                ]
+
+        removeStressTests =
+            describe "Remove Stress Tests"
+                [ test "remove all elements one by one ascending" <| \() ->
+                    let
+                        result = List.foldl (\i d -> Dict.remove i d) manyEntries (List.range 1 20)
+                    in
+                    Expect.equal True (Dict.isEmpty result)
+                , test "remove all elements one by one descending" <| \() ->
+                    let
+                        result = List.foldl (\i d -> Dict.remove i d) manyEntries (List.reverse (List.range 1 20))
+                    in
+                    Expect.equal True (Dict.isEmpty result)
+                , test "remove even elements" <| \() ->
+                    let
+                        result = List.foldl (\i d -> Dict.remove (i * 2) d) manyEntries (List.range 1 10)
+                    in
+                    Expect.equal 10 (Dict.size result)
+                , test "remove odd elements" <| \() ->
+                    let
+                        result = List.foldl (\i d -> Dict.remove (i * 2 - 1) d) manyEntries (List.range 1 10)
+                    in
+                    Expect.equal 10 (Dict.size result)
+                , test "remove middle elements" <| \() ->
+                    let
+                        result = List.foldl (\i d -> Dict.remove i d) manyEntries (List.range 5 15)
+                    in
+                    Expect.equal 9 (Dict.size result)
+                , test "remove and verify remaining keys sorted" <| \() ->
+                    let
+                        result = List.foldl (\i d -> Dict.remove i d) manyEntries (List.range 1 10)
+                    in
+                    Expect.equal (List.range 11 20) (Dict.keys result)
+                , test "remove from 3-element dict" <| \() ->
+                    let
+                        d = Dict.fromList [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ]
+                    in
+                    Expect.equal [ 1, 3 ] (Dict.keys (Dict.remove 2 d))
+                , test "remove root-like element from 5-element dict" <| \() ->
+                    let
+                        d = Dict.fromList [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ), ( 4, "d" ), ( 5, "e" ) ]
+                    in
+                    Expect.equal 4 (Dict.size (Dict.remove 3 d))
+                , test "remove first element from 7-element dict" <| \() ->
+                    let
+                        d = Dict.fromList (List.map (\i -> ( i, i )) (List.range 1 7))
+                    in
+                    Expect.equal (List.range 2 7) (Dict.keys (Dict.remove 1 d))
+                , test "remove last element from 7-element dict" <| \() ->
+                    let
+                        d = Dict.fromList (List.map (\i -> ( i, i )) (List.range 1 7))
+                    in
+                    Expect.equal (List.range 1 6) (Dict.keys (Dict.remove 7 d))
+                , test "sequential insert and remove" <| \() ->
+                    let
+                        d = Dict.fromList (List.map (\i -> ( i, i )) (List.range 1 15))
+                        afterRemove = List.foldl (\i acc -> Dict.remove i acc) d [ 3, 7, 11, 1, 15, 8, 4 ]
+                    in
+                    Expect.equal [ 2, 5, 6, 9, 10, 12, 13, 14 ] (Dict.keys afterRemove)
+                , test "remove from singleton" <| \() ->
+                    Expect.equal True (Dict.isEmpty (Dict.remove 1 (Dict.singleton 1 "a")))
+                , test "remove non-existent from singleton" <| \() ->
+                    Expect.equal 1 (Dict.size (Dict.remove 2 (Dict.singleton 1 "a")))
+                ]
+
+        mergeAdvancedTests =
+            describe "merge Advanced Tests"
+                [ test "merge left only" <| \() ->
+                    let
+                        leftOnly = Dict.fromList [ ( 1, "a" ), ( 2, "b" ) ]
+                        rightOnly = Dict.empty
+                        result = Dict.merge
+                            (\k v acc -> acc ++ [ ( k, "L:" ++ v ) ])
+                            (\k lv rv acc -> acc ++ [ ( k, "B:" ++ lv ++ rv ) ])
+                            (\k v acc -> acc ++ [ ( k, "R:" ++ v ) ])
+                            leftOnly
+                            rightOnly
+                            []
+                    in
+                    Expect.equal [ ( 1, "L:a" ), ( 2, "L:b" ) ] result
+                , test "merge right only" <| \() ->
+                    let
+                        leftOnly = Dict.empty
+                        rightOnly = Dict.fromList [ ( 1, "x" ), ( 2, "y" ) ]
+                        result = Dict.merge
+                            (\k v acc -> acc ++ [ ( k, "L:" ++ v ) ])
+                            (\k lv rv acc -> acc ++ [ ( k, "B:" ++ lv ++ rv ) ])
+                            (\k v acc -> acc ++ [ ( k, "R:" ++ v ) ])
+                            leftOnly
+                            rightOnly
+                            []
+                    in
+                    Expect.equal [ ( 1, "R:x" ), ( 2, "R:y" ) ] result
+                , test "merge interleaved" <| \() ->
+                    let
+                        left = Dict.fromList [ ( 1, "a" ), ( 3, "c" ), ( 5, "e" ) ]
+                        right = Dict.fromList [ ( 2, "b" ), ( 4, "d" ), ( 6, "f" ) ]
+                        result = Dict.merge
+                            (\k v acc -> acc ++ [ k ])
+                            (\k lv rv acc -> acc ++ [ k ])
+                            (\k v acc -> acc ++ [ k ])
+                            left
+                            right
+                            []
+                    in
+                    Expect.equal [ 1, 2, 3, 4, 5, 6 ] result
+                ]
     in
         describe "Dict Tests"
             [ buildTests
@@ -137,4 +345,10 @@ tests =
             , transformTests
             , mergeTests
             , listAndFoldTests
+            , isEmptyTests
+            , updateTests
+            , memberTests
+            , largeTreeTests
+            , removeStressTests
+            , mergeAdvancedTests
             ]

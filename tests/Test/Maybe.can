@@ -21,6 +21,10 @@ tests =
             \() -> Expect.equal 0 (Maybe.withDefault 5 (Just 0))
         , test "default used" <|
             \() -> Expect.equal 5 (Maybe.withDefault 5 (Nothing))
+        , test "with string default" <|
+            \() -> Expect.equal "hello" (Maybe.withDefault "default" (Just "hello"))
+        , test "with string default on Nothing" <|
+            \() -> Expect.equal "default" (Maybe.withDefault "default" Nothing)
         ]
 
       , describe "map Tests"
@@ -55,6 +59,11 @@ tests =
                 Expect.equal
                   Nothing
                   (Maybe.map2 f Nothing (Just 0))
+          , test "on (Nothing, Nothing)" <|
+              \() ->
+                Expect.equal
+                  Nothing
+                  (Maybe.map2 f Nothing Nothing)
           ]
         )
 
@@ -168,6 +177,21 @@ tests =
               Expect.equal
                 Nothing
                 (Maybe.andThen (\a -> Nothing) (Just 1))
+        , test "chained transformation" <|
+            \() ->
+              Expect.equal
+                (Just 10)
+                (Maybe.andThen (\a -> Just (a * 2)) (Just 5))
+        , test "chained filter" <|
+            \() ->
+              Expect.equal
+                Nothing
+                (Maybe.andThen (\a -> if a > 10 then Just a else Nothing) (Just 5))
+        , test "chained filter passes" <|
+            \() ->
+              Expect.equal
+                (Just 20)
+                (Maybe.andThen (\a -> if a > 10 then Just a else Nothing) (Just 20))
         ]
       ]
 
