@@ -1,6 +1,7 @@
 module Test.String exposing (main, tests)
 
 import Basics exposing (..)
+import Fuzz
 import List
 import Maybe exposing (..)
 import Result exposing (Result(..))
@@ -61,13 +62,17 @@ tests =
                 , badInt "0xBEEF"
                 , badInt "0x12.0"
                 , badInt "0x12an"
+                , goodInt "9007199254740991" 9007199254740991
+                , badInt "9007199254740993"
+                , badInt "99999999999999999999"
+                , badInt "-9007199254740993"
                 ]
 
         floatTests =
             describe "String.toFloat"
                 [ goodFloat "123" 123
                 , goodFloat "3.14" 3.14
-                , goodFloat "+3.14" 3.14
+                , badFloat "+3.14"
                 , goodFloat "-3.14" -3.14
                 , goodFloat "0.12" 0.12
                 , goodFloat ".12" 0.12
@@ -78,6 +83,11 @@ tests =
                 , badFloat "6.022e"
                 , badFloat "6.022n"
                 , badFloat "6.022.31"
+                , badFloat "Infinity"
+                , badFloat "+Infinity"
+                , badFloat "-Infinity"
+                , badFloat "NaN"
+                , badFloat "   3.14"
                 ]
 
         encodingTests =
@@ -94,9 +104,158 @@ tests =
                 , test "foldr" <| \() -> Expect.equal 3 (String.foldr (\_ c -> c + 1) 0 "😃😃😃")
                 , test "all" <| \() -> Expect.equal True (String.all ((==) '😃') "😃😃😃")
                 , test "any" <| \() -> Expect.equal True (String.any ((==) '😃') "abc😃123")
+                , test "reverse emoji pair" <| \() -> Expect.equal "😃😂" (String.reverse "😂😃")
+                , test "reverse single emoji" <| \() -> Expect.equal "🎉" (String.reverse "🎉")
+                , test "reverse empty" <| \() -> Expect.equal "" (String.reverse "")
+                , test "reverse mixed astral" <| \() -> Expect.equal "a😃b" (String.reverse "b😃a")
+                ]
+
+        roundtripTests =
+            describe "Roundtrip"
+                [ fuzz Fuzz.string "toList >> fromList roundtrip" <| \s ->
+                    Expect.equal s (String.fromList (String.toList s))
+                ]
+
+        replaceTests =
+            describe "replace"
+                [ test "simple" <| \() -> Expect.equal "a-b-c" (String.replace " " "-" "a b c")
+                , test "multiple" <| \() -> Expect.equal "ac" (String.replace "b" "" "abbc")
+                , test "no match" <| \() -> Expect.equal "abc" (String.replace "z" "!" "abc")
+                , test "empty target" <| \() -> Expect.equal "axbxc" (String.replace "" "x" "abc")
+                , test "empty replacement" <| \() -> Expect.equal "ac" (String.replace "b" "" "abc")
+                , test "empty string" <| \() -> Expect.equal "" (String.replace "a" "b" "")
+                ]
+
+        wordsTests =
+            describe "words"
+                [ test "simple" <| \() -> Expect.equal ["hello", "world"] (String.words "hello world")
+                , test "multiple spaces" <| \() -> Expect.equal ["hello", "world"] (String.words "hello   world")
+                , test "tabs" <| \() -> Expect.equal ["a", "b"] (String.words "a\tb")
+                , test "empty" <| \() -> Expect.equal [""] (String.words "")
+                , test "only spaces" <| \() -> Expect.equal [""] (String.words "   ")
+                , test "leading trailing" <| \() -> Expect.equal ["hello"] (String.words "  hello  ")
+                ]
+
+        linesTests =
+            describe "lines"
+                [ test "simple" <| \() -> Expect.equal ["hello", "world"] (String.lines "hello\nworld")
+                , test "crlf" <| \() -> Expect.equal ["hello", "world"] (String.lines "hello\r\nworld")
+                , test "trailing newline" <| \() -> Expect.equal ["hello", ""] (String.lines "hello\n")
+                , test "empty" <| \() -> Expect.equal [""] (String.lines "")
+                , test "single line" <| \() -> Expect.equal ["hello"] (String.lines "hello")
+                , test "multiple blank lines" <| \() -> Expect.equal ["a", "", "b"] (String.lines "a\n\nb")
+                ]
+
+        substringTests =
+            describe "Substring"
+                [ test "left 2" <| \() -> Expect.equal "ab" (String.left 2 "abcde")
+                , test "left 0" <| \() -> Expect.equal "" (String.left 0 "abcde")
+                , test "left negative" <| \() -> Expect.equal "" (String.left -1 "abcde")
+                , test "left too long" <| \() -> Expect.equal "abc" (String.left 10 "abc")
+                , test "right 2" <| \() -> Expect.equal "de" (String.right 2 "abcde")
+                , test "right 0" <| \() -> Expect.equal "" (String.right 0 "abcde")
+                , test "right negative" <| \() -> Expect.equal "" (String.right -1 "abcde")
+                , test "right too long" <| \() -> Expect.equal "abc" (String.right 10 "abc")
+                , test "dropLeft 2" <| \() -> Expect.equal "cde" (String.dropLeft 2 "abcde")
+                , test "dropLeft 0" <| \() -> Expect.equal "abcde" (String.dropLeft 0 "abcde")
+                , test "dropLeft negative" <| \() -> Expect.equal "abcde" (String.dropLeft -1 "abcde")
+                , test "dropLeft too many" <| \() -> Expect.equal "" (String.dropLeft 10 "abc")
+                , test "dropRight 2" <| \() -> Expect.equal "abc" (String.dropRight 2 "abcde")
+                , test "dropRight 0" <| \() -> Expect.equal "abcde" (String.dropRight 0 "abcde")
+                , test "dropRight negative" <| \() -> Expect.equal "abcde" (String.dropRight -1 "abcde")
+                , test "dropRight too many" <| \() -> Expect.equal "" (String.dropRight 10 "abc")
+                ]
+
+        searchTests =
+            describe "Search"
+                [ test "contains found" <| \() -> Expect.equal True (String.contains "bc" "abcde")
+                , test "contains not found" <| \() -> Expect.equal False (String.contains "xyz" "abcde")
+                , test "contains empty needle" <| \() -> Expect.equal True (String.contains "" "abc")
+                , test "contains empty haystack" <| \() -> Expect.equal False (String.contains "a" "")
+                , test "startsWith true" <| \() -> Expect.equal True (String.startsWith "ab" "abcde")
+                , test "startsWith false" <| \() -> Expect.equal False (String.startsWith "bc" "abcde")
+                , test "startsWith empty" <| \() -> Expect.equal True (String.startsWith "" "abc")
+                , test "startsWith longer than string" <| \() -> Expect.equal False (String.startsWith "abcdef" "abc")
+                , test "indices basic" <| \() -> Expect.equal [0, 2] (String.indices "a" "aba")
+                , test "indices no match" <| \() -> Expect.equal [] (String.indices "z" "abc")
+                , test "indices overlap" <| \() -> Expect.equal [0, 2] (String.indices "ab" "abab")
+                ]
+
+        charConversionTests =
+            describe "Char Conversions"
+                [ test "fromChar" <| \() -> Expect.equal "a" (String.fromChar 'a')
+                , test "fromChar emoji" <| \() -> Expect.equal "😃" (String.fromChar '😃')
+                , test "cons" <| \() -> Expect.equal "abc" (String.cons 'a' "bc")
+                , test "cons empty" <| \() -> Expect.equal "a" (String.cons 'a' "")
+                , test "cons emoji" <| \() -> Expect.equal "😃hello" (String.cons '😃' "hello")
+                ]
+
+        numberConversionTests =
+            describe "Number Conversions"
+                [ test "fromInt 0" <| \() -> Expect.equal "0" (String.fromInt 0)
+                , test "fromInt positive" <| \() -> Expect.equal "42" (String.fromInt 42)
+                , test "fromInt negative" <| \() -> Expect.equal "-7" (String.fromInt -7)
+                , test "fromFloat 0" <| \() -> Expect.equal "0" (String.fromFloat 0)
+                , test "fromFloat decimal" <| \() -> Expect.equal "3.14" (String.fromFloat 3.14)
+                , test "fromFloat negative" <| \() -> Expect.equal "-2.5" (String.fromFloat -2.5)
+                ]
+
+        caseTests =
+            describe "Case Conversions"
+                [ test "toUpper" <| \() -> Expect.equal "HELLO" (String.toUpper "hello")
+                , test "toUpper already upper" <| \() -> Expect.equal "HELLO" (String.toUpper "HELLO")
+                , test "toUpper mixed" <| \() -> Expect.equal "HELLO WORLD" (String.toUpper "Hello World")
+                , test "toUpper empty" <| \() -> Expect.equal "" (String.toUpper "")
+                , test "toUpper digits" <| \() -> Expect.equal "123" (String.toUpper "123")
+                , test "toLower" <| \() -> Expect.equal "hello" (String.toLower "HELLO")
+                , test "toLower already lower" <| \() -> Expect.equal "hello" (String.toLower "hello")
+                , test "toLower mixed" <| \() -> Expect.equal "hello world" (String.toLower "Hello World")
+                , test "toLower empty" <| \() -> Expect.equal "" (String.toLower "")
+                ]
+
+        paddingTests =
+            describe "Padding"
+                [ test "pad basic" <| \() -> Expect.equal "...hi..." (String.pad 7 '.' "hi")
+                , test "pad already long enough" <| \() -> Expect.equal "hello" (String.pad 3 '.' "hello")
+                , test "pad exact" <| \() -> Expect.equal "hi" (String.pad 2 '.' "hi")
+                , test "padLeft basic" <| \() -> Expect.equal "...hi" (String.padLeft 5 '.' "hi")
+                , test "padLeft already long" <| \() -> Expect.equal "hello" (String.padLeft 3 '.' "hello")
+                , test "padLeft zero" <| \() -> Expect.equal "00042" (String.padLeft 5 '0' "42")
+                , test "padRight basic" <| \() -> Expect.equal "hi..." (String.padRight 5 '.' "hi")
+                , test "padRight already long" <| \() -> Expect.equal "hello" (String.padRight 3 '.' "hello")
+                ]
+
+        trimTests =
+            describe "Trimming"
+                [ test "trim basic" <| \() -> Expect.equal "hello" (String.trim "  hello  ")
+                , test "trim no whitespace" <| \() -> Expect.equal "hello" (String.trim "hello")
+                , test "trim all whitespace" <| \() -> Expect.equal "" (String.trim "   ")
+                , test "trim empty" <| \() -> Expect.equal "" (String.trim "")
+                , test "trim tabs and newlines" <| \() -> Expect.equal "hi" (String.trim "\t\n hi \n\t")
+                , test "trimLeft" <| \() -> Expect.equal "hello  " (String.trimLeft "  hello  ")
+                , test "trimLeft no whitespace" <| \() -> Expect.equal "hello" (String.trimLeft "hello")
+                , test "trimRight" <| \() -> Expect.equal "  hello" (String.trimRight "  hello  ")
+                , test "trimRight no whitespace" <| \() -> Expect.equal "hello" (String.trimRight "hello")
                 ]
     in
-        describe "String" [ simpleTests, combiningTests, intTests, floatTests, encodingTests ]
+        describe "String"
+            [ simpleTests
+            , combiningTests
+            , intTests
+            , floatTests
+            , encodingTests
+            , roundtripTests
+            , replaceTests
+            , wordsTests
+            , linesTests
+            , substringTests
+            , searchTests
+            , charConversionTests
+            , numberConversionTests
+            , caseTests
+            , paddingTests
+            , trimTests
+            ]
 
 
 

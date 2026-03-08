@@ -117,4 +117,17 @@ tests =
             , test "A-Z" <| \() -> Expect.equal (False) (List.any isOctDigit upper)
             , test "0-9" <| \() -> Expect.equal (List.map (oneOf oct) dec) (List.map isOctDigit dec)
             ]
+        , describe "isAlpha"
+            [ test "a-z" <| \() -> Expect.equal (True) (List.all isAlpha lower)
+            , test "A-Z" <| \() -> Expect.equal (True) (List.all isAlpha upper)
+            , test "0-9" <| \() -> Expect.equal (False) (List.any isAlpha dec)
+            , test "special char" <| \() -> Expect.equal False (isAlpha '!')
+            ]
+        , describe "isAlphaNum"
+            [ test "a-z" <| \() -> Expect.equal (True) (List.all isAlphaNum lower)
+            , test "A-Z" <| \() -> Expect.equal (True) (List.all isAlphaNum upper)
+            , test "0-9" <| \() -> Expect.equal (True) (List.all isAlphaNum dec)
+            , test "special char" <| \() -> Expect.equal False (isAlphaNum '!')
+            , test "space" <| \() -> Expect.equal False (isAlphaNum ' ')
+            ]
         ]

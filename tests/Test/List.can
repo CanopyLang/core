@@ -3,6 +3,7 @@ module Test.List exposing (main, tests)
 import Test exposing (..)
 import Expect
 import Basics exposing (..)
+import Fuzz
 import Maybe exposing (Maybe(..))
 import List exposing (..)
 import String
@@ -21,6 +22,26 @@ tests =
         , testListOfN 1
         , testListOfN 2
         , testListOfN 5000
+        , describe "Property Tests"
+            [ fuzz (Fuzz.list Fuzz.int) "reverse >> reverse identity" <| \xs ->
+                Expect.equal xs (List.reverse (List.reverse xs))
+            ]
+        , describe "Extra List Functions"
+            [ test "singleton" <| \() -> Expect.equal [42] (List.singleton 42)
+            , test "singleton string" <| \() -> Expect.equal ["hello"] (List.singleton "hello")
+            , test "tail empty" <| \() -> Expect.equal Nothing (List.tail [])
+            , test "tail non-empty" <| \() -> Expect.equal (Just [2, 3]) (List.tail [1, 2, 3])
+            , test "tail singleton" <| \() -> Expect.equal (Just []) (List.tail [1])
+            , test "map3" <| \() ->
+                Expect.equal [12, 30]
+                    (List.map3 (\a b c -> a * b * c) [1, 2] [3, 5] [4, 3])
+            , test "map4" <| \() ->
+                Expect.equal [10, 26]
+                    (List.map4 (\a b c d -> a + b + c + d) [1, 2] [2, 3] [3, 4] [4, 17])
+            , test "map5" <| \() ->
+                Expect.equal [15, 20]
+                    (List.map5 (\a b c d e -> a + b + c + d + e) [1, 2] [2, 3] [3, 4] [4, 5] [5, 6])
+            ]
         ]
 
 
@@ -56,7 +77,7 @@ testListOfN n =
                 ]
             , describe "foldr"
                 [ test "order" <| \() -> Expect.equal (min 1 n) (foldr (\x acc -> x) 0 xs)
-                , test "total" <| \() -> Expect.equal (xsSum) (foldl (+) 0 xs)
+                , test "total" <| \() -> Expect.equal (xsSum) (foldr (+) 0 xs)
                 ]
             , describe "map"
                 [ test "identity" <| \() -> Expect.equal (xs) (map identity xs)

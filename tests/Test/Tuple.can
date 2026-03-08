@@ -30,4 +30,16 @@ tests =
             [ test "applies function to second element" <|
                 \() -> Expect.equal ( 1, 5 ) (mapSecond ((*) 5) ( 1, 1 ))
             ]
+        , describe "pair"
+            [ test "creates tuple" <|
+                \() -> Expect.equal ( 1, 2 ) (pair 1 2)
+            , test "with strings" <|
+                \() -> Expect.equal ( "a", "b" ) (pair "a" "b")
+            ]
+        , describe "mapBoth"
+            [ test "applies both functions" <|
+                \() -> Expect.equal ( 2, "aa" ) (mapBoth ((*) 2) (\s -> s ++ s) ( 1, "a" ))
+            , test "identity" <|
+                \() -> Expect.equal ( 3, 4 ) (mapBoth identity identity ( 3, 4 ))
+            ]
         ]

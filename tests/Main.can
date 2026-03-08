@@ -7,12 +7,15 @@ import Test.Bitwise as Bitwise
 import Test.Char as Char
 import Test.CodeGen as CodeGen
 import Test.Dict as Dict
+import Test.FFI as FFI
+import Test.FFIValidator as FFIValidator
 import Test.Maybe as Maybe
 import Test.Equality as Equality
 import Test.List as List
 import Test.Result as Result
 import Test.Set as Set
 import Test.String as String
+import Test.Task as Task
 import Test.Tuple as Tuple
 
 
@@ -26,10 +29,13 @@ main =
         , CodeGen.tests
         , Dict.tests
         , Equality.tests
+        , FFI.tests
+        , FFIValidator.tests
         , List.tests
         , Result.tests
         , Set.tests
         , String.tests
         , Maybe.tests
+        , Task.tests
         , Tuple.tests
         ]

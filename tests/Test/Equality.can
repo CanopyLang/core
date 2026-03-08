@@ -42,6 +42,8 @@ tests =
                 , test "ctor same, special case" <| \() -> Expect.equal True ({ ctor = Just 3 } == { ctor = Just 3 })
                 , test "ctor diff" <| \() -> Expect.equal True ({ field = Just 3 } /= { field = Nothing })
                 , test "ctor diff, special case" <| \() -> Expect.equal True ({ ctor = Just 3 } /= { ctor = Nothing })
+                , test "records equal" <| \() -> Expect.equal True ({ a = 1, b = 2 } == { a = 1, b = 2 })
+                , test "records not equal" <| \() -> Expect.equal True ({ a = 1, b = 2 } /= { a = 1, b = 3 })
                 ]
 
         listTests =

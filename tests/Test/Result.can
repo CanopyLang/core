@@ -75,9 +75,36 @@ tests =
                             (Err "number is odd")
                             (toIntResult "41" |> Result.andThen isEven)
                 ]
+        toMaybeTests =
+            describe "toMaybe"
+                [ test "Ok to Just" <| \() -> Expect.equal (Just 42) (Result.toMaybe (Ok 42))
+                , test "Err to Nothing" <| \() -> Expect.equal Nothing (Result.toMaybe (Err "e"))
+                ]
+
+        withDefaultTests =
+            describe "withDefault"
+                [ test "Ok extracts" <| \() -> Expect.equal 42 (Result.withDefault 0 (Ok 42))
+                , test "Err uses default" <| \() -> Expect.equal 0 (Result.withDefault 0 (Err "e"))
+                ]
+
+        mapErrorTests =
+            describe "mapError"
+                [ test "Ok unchanged" <| \() -> Expect.equal (Ok 42) (Result.mapError String.length (Ok 42))
+                , test "Err mapped" <| \() -> Expect.equal (Err 5) (Result.mapError String.length (Err "error"))
+                ]
+
+        fromMaybeTests =
+            describe "fromMaybe"
+                [ test "Nothing gives Err" <| \() -> Expect.equal (Err "missing") (Result.fromMaybe "missing" Nothing)
+                , test "Just gives Ok" <| \() -> Expect.equal (Ok 42) (Result.fromMaybe "missing" (Just 42))
+                ]
     in
         describe "Result Tests"
             [ mapTests
             , mapNTests
             , andThenTests
+            , toMaybeTests
+            , withDefaultTests
+            , mapErrorTests
+            , fromMaybeTests
             ]

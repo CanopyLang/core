@@ -103,6 +103,32 @@ tests =
                             Expect.equal bExpected
                                 ((Dict.merge Dict.insert insertBoth Dict.insert b1 b2 Dict.empty) |> Dict.toList)
                     ]
+        listAndFoldTests =
+            describe "List and Fold Tests"
+                [ test "keys" <| \() -> Expect.equal ["Jerry", "Tom"] (Dict.keys animals)
+                , test "keys empty" <| \() -> Expect.equal [] (Dict.keys Dict.empty)
+                , test "values" <| \() -> Expect.equal ["mouse", "cat"] (Dict.values animals)
+                , test "values empty" <| \() -> Expect.equal [] (Dict.values Dict.empty)
+                , test "toList" <| \() -> Expect.equal [("Jerry", "mouse"), ("Tom", "cat")] (Dict.toList animals)
+                , test "map" <| \() ->
+                    Expect.equal
+                        (Dict.fromList [("Tom", "CAT"), ("Jerry", "MOUSE")])
+                        (Dict.map (\k v -> String.toUpper v) animals)
+                , test "map empty" <| \() ->
+                    Expect.equal Dict.empty (Dict.map (\k v -> v) Dict.empty)
+                , test "foldl" <| \() ->
+                    Expect.equal "JerryTom"
+                        (Dict.foldl (\k v acc -> acc ++ k) "" animals)
+                , test "foldl empty" <| \() ->
+                    Expect.equal 0 (Dict.foldl (\k v acc -> acc + 1) 0 Dict.empty)
+                , test "foldr" <| \() ->
+                    Expect.equal "TomJerry"
+                        (Dict.foldr (\k v acc -> acc ++ k) "" animals)
+                , test "foldr empty" <| \() ->
+                    Expect.equal 0 (Dict.foldr (\k v acc -> acc + 1) 0 Dict.empty)
+                , test "fromList duplicate keys keeps last" <| \() ->
+                    Expect.equal (Just "b") (Dict.get "x" (Dict.fromList [("x", "a"), ("x", "b")]))
+                ]
     in
         describe "Dict Tests"
             [ buildTests
@@ -110,4 +136,5 @@ tests =
             , combineTests
             , transformTests
             , mergeTests
+            , listAndFoldTests
             ]
