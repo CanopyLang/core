@@ -219,7 +219,12 @@ Notice that `repeat 3 x` is the same as `initialize 3 (always x)`.
 -}
 repeat : Int -> a -> Array a
 repeat n e =
-    initialize n (\_ -> e)
+    initialize n (repeatHelper e)
+
+
+repeatHelper : a -> Int -> a
+repeatHelper e _ =
+    e
 
 
 {-| Create an array from a `List`.
@@ -456,11 +461,12 @@ paired with its index.
 -}
 toIndexedList : Array a -> List ( Int, a )
 toIndexedList ((Array_elm_builtin len _ _ _) as array) =
-    let
-        helper entry ( index, list ) =
-            ( index - 1, (index,entry) :: list )
-    in
-        Tuple.second (foldr helper ( len - 1, [] ) array)
+    Tuple.second (foldr toIndexedListHelper ( len - 1, [] ) array)
+
+
+toIndexedListHelper : a -> ( Int, List ( Int, a ) ) -> ( Int, List ( Int, a ) )
+toIndexedListHelper entry ( index, list ) =
+    ( index - 1, (index,entry) :: list )
 
 
 {-| Reduce an array from the right. Read `foldr` as fold from the right.
@@ -469,16 +475,17 @@ toIndexedList ((Array_elm_builtin len _ _ _) as array) =
 -}
 foldr : (a -> b -> b) -> b -> Array a -> b
 foldr func baseCase (Array_elm_builtin _ _ tree tail) =
-    let
-        helper node acc =
-            case node of
-                SubTree subTree ->
-                    JsArray.foldr helper acc subTree
+    JsArray.foldr (foldrHelper func) (JsArray.foldr func baseCase tail) tree
 
-                Leaf values ->
-                    JsArray.foldr func acc values
-    in
-        JsArray.foldr helper (JsArray.foldr func baseCase tail) tree
+
+foldrHelper : (a -> b -> b) -> Node a -> b -> b
+foldrHelper func node acc =
+    case node of
+        SubTree subTree ->
+            JsArray.foldr (foldrHelper func) acc subTree
+
+        Leaf values ->
+            JsArray.foldr func acc values
 
 
 {-| Reduce an array from the left. Read `foldl` as fold from the left.
@@ -487,16 +494,17 @@ foldr func baseCase (Array_elm_builtin _ _ tree tail) =
 -}
 foldl : (a -> b -> b) -> b -> Array a -> b
 foldl func baseCase (Array_elm_builtin _ _ tree tail) =
-    let
-        helper node acc =
-            case node of
-                SubTree subTree ->
-                    JsArray.foldl helper acc subTree
+    JsArray.foldl func (JsArray.foldl (foldlHelper func) baseCase tree) tail
 
-                Leaf values ->
-                    JsArray.foldl func acc values
-    in
-        JsArray.foldl func (JsArray.foldl helper baseCase tree) tail
+
+foldlHelper : (a -> b -> b) -> Node a -> b -> b
+foldlHelper func node acc =
+    case node of
+        SubTree subTree ->
+            JsArray.foldl (foldlHelper func) acc subTree
+
+        Leaf values ->
+            JsArray.foldl func acc values
 
 
 {-| Keep elements that pass the test.
@@ -505,7 +513,12 @@ foldl func baseCase (Array_elm_builtin _ _ tree tail) =
 -}
 filter : (a -> Bool) -> Array a -> Array a
 filter isGood array =
-    fromList (foldr (\x xs -> if isGood x then x :: xs else xs) [] array)
+    fromList (foldr (filterHelper isGood) [] array)
+
+
+filterHelper : (a -> Bool) -> a -> List a -> List a
+filterHelper isGood x xs =
+    if isGood x then x :: xs else xs
 
 
 {-| Apply a function on every element in an array.
@@ -514,20 +527,21 @@ filter isGood array =
 -}
 map : (a -> b) -> Array a -> Array b
 map func (Array_elm_builtin len startShift tree tail) =
-    let
-        helper node =
-            case node of
-                SubTree subTree ->
-                    SubTree <| JsArray.map helper subTree
+    Array_elm_builtin
+        len
+        startShift
+        (JsArray.map (mapHelper func) tree)
+        (JsArray.map func tail)
 
-                Leaf values ->
-                    Leaf <| JsArray.map func values
-    in
-        Array_elm_builtin
-            len
-            startShift
-            (JsArray.map helper tree)
-            (JsArray.map func tail)
+
+mapHelper : (a -> b) -> Node a -> Node b
+mapHelper func node =
+    case node of
+        SubTree subTree ->
+            SubTree <| JsArray.map (mapHelper func) subTree
+
+        Leaf values ->
+            Leaf <| JsArray.map func values
 
 
 {-| Apply a function on every element with its index as first argument.
@@ -537,31 +551,33 @@ map func (Array_elm_builtin len startShift tree tail) =
 indexedMap : (Int -> a -> b) -> Array a -> Array b
 indexedMap func (Array_elm_builtin len _ tree tail) =
     let
-        helper node builder =
-            case node of
-                SubTree subTree ->
-                    JsArray.foldl helper builder subTree
-
-                Leaf leaf ->
-                    let
-                        offset =
-                            builder.nodeListSize * branchFactor
-
-                        mappedLeaf =
-                            Leaf <| JsArray.indexedMap func offset leaf
-                    in
-                        { tail = builder.tail
-                        , nodeList = mappedLeaf :: builder.nodeList
-                        , nodeListSize = builder.nodeListSize + 1
-                        }
-
         initialBuilder =
             { tail = JsArray.indexedMap func (tailIndex len) tail
             , nodeList = []
             , nodeListSize = 0
             }
     in
-        builderToArray True (JsArray.foldl helper initialBuilder tree)
+        builderToArray True (JsArray.foldl (indexedMapHelper func) initialBuilder tree)
+
+
+indexedMapHelper : (Int -> a -> b) -> Node a -> Builder b -> Builder b
+indexedMapHelper func node builder =
+    case node of
+        SubTree subTree ->
+            JsArray.foldl (indexedMapHelper func) builder subTree
+
+        Leaf leaf ->
+            let
+                offset =
+                    builder.nodeListSize * branchFactor
+
+                mappedLeaf =
+                    Leaf <| JsArray.indexedMap func offset leaf
+            in
+                { tail = builder.tail
+                , nodeList = mappedLeaf :: builder.nodeList
+                , nodeListSize = builder.nodeListSize + 1
+                }
 
 
 {-| Append two arrays to a new one.
@@ -572,30 +588,32 @@ append : Array a -> Array a -> Array a
 append ((Array_elm_builtin _ _ _ aTail) as a) (Array_elm_builtin bLen _ bTree bTail) =
     -- The magic number 4 has been found with benchmarks
     if bLen <= (branchFactor * 4) then
-        let
-            foldHelper node array =
-                case node of
-                    SubTree tree ->
-                        JsArray.foldl foldHelper array tree
-
-                    Leaf leaf ->
-                        appendHelpTree leaf array
-        in
-            JsArray.foldl foldHelper a bTree
-                |> appendHelpTree bTail
+        JsArray.foldl appendTreeFoldHelper a bTree
+            |> appendHelpTree bTail
     else
-        let
-            foldHelper node builder =
-                case node of
-                    SubTree tree ->
-                        JsArray.foldl foldHelper builder tree
+        JsArray.foldl appendBuilderFoldHelper (builderFromArray a) bTree
+            |> appendHelpBuilder bTail
+            |> builderToArray True
 
-                    Leaf leaf ->
-                        appendHelpBuilder leaf builder
-        in
-            JsArray.foldl foldHelper (builderFromArray a) bTree
-                |> appendHelpBuilder bTail
-                |> builderToArray True
+
+appendTreeFoldHelper : Node a -> Array a -> Array a
+appendTreeFoldHelper node array =
+    case node of
+        SubTree tree ->
+            JsArray.foldl appendTreeFoldHelper array tree
+
+        Leaf leaf ->
+            appendHelpTree leaf array
+
+
+appendBuilderFoldHelper : Node a -> Builder a -> Builder a
+appendBuilderFoldHelper node builder =
+    case node of
+        SubTree tree ->
+            JsArray.foldl appendBuilderFoldHelper builder tree
+
+        Leaf leaf ->
+            appendHelpBuilder leaf builder
 
 
 appendHelpTree : JsArray a -> Array a -> Array a
@@ -843,16 +861,8 @@ sliceLeft from ((Array_elm_builtin len _ tree tail) as array) =
             JsArray.slice (from - tailIndex len) (JsArray.length tail) tail
     else
         let
-            helper node acc =
-                case node of
-                    SubTree subTree ->
-                        JsArray.foldr helper acc subTree
-
-                    Leaf leaf ->
-                        leaf :: acc
-
             leafNodes =
-                JsArray.foldr helper [ tail ] tree
+                JsArray.foldr sliceLeftHelper [ tail ] tree
 
             skipNodes =
                 from // branchFactor
@@ -883,6 +893,16 @@ sliceLeft from ((Array_elm_builtin len _ tree tail) as array) =
                             |> builderToArray True
 
 
+sliceLeftHelper : Node a -> List (JsArray a) -> List (JsArray a)
+sliceLeftHelper node acc =
+    case node of
+        SubTree subTree ->
+            JsArray.foldr sliceLeftHelper acc subTree
+
+        Leaf leaf ->
+            leaf :: acc
+
+
 {-| A builder contains all information necessary to build an array. Adding
 information to the builder is fast. A builder is therefore a suitable
 intermediary for constructing arrays.
@@ -908,19 +928,20 @@ emptyBuilder =
 -}
 builderFromArray : Array a -> Builder a
 builderFromArray (Array_elm_builtin len _ tree tail) =
-    let
-        helper node acc =
-            case node of
-                SubTree subTree ->
-                    JsArray.foldl helper acc subTree
+    { tail = tail
+    , nodeList = JsArray.foldl builderFromArrayHelper [] tree
+    , nodeListSize = len // branchFactor
+    }
 
-                Leaf _ ->
-                    node :: acc
-    in
-        { tail = tail
-        , nodeList = JsArray.foldl helper [] tree
-        , nodeListSize = len // branchFactor
-        }
+
+builderFromArrayHelper : Node a -> List (Node a) -> List (Node a)
+builderFromArrayHelper node acc =
+    case node of
+        SubTree subTree ->
+            JsArray.foldl builderFromArrayHelper acc subTree
+
+        Leaf _ ->
+            node :: acc
 
 
 {-| Construct an array with the information in a given builder.

@@ -18,7 +18,8 @@ main =
 tests : Test
 tests =
     describe "FFI.Validator"
-        [ listTests
+        [ primitiveTests
+        , listTests
         , maybeTests
         , resultTests
         , tuple2Tests
@@ -29,6 +30,22 @@ tests =
         , nullableTests
         , permissiveTests
         , atPathTests
+        ]
+
+
+primitiveTests : Test
+primitiveTests =
+    describe "primitives"
+        [ test "int validates" <| \() ->
+            Expect.equal Nothing (V.int "" 42)
+        , test "float validates" <| \() ->
+            Expect.equal Nothing (V.float "" 3.14)
+        , test "string validates" <| \() ->
+            Expect.equal Nothing (V.string "" "hello")
+        , test "bool validates" <| \() ->
+            Expect.equal Nothing (V.bool "" True)
+        , test "unit validates" <| \() ->
+            Expect.equal Nothing (V.unit "" ())
         ]
 
 
