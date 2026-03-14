@@ -4,7 +4,7 @@
 // Array module's internal tree representation. They operate on raw
 // JavaScript arrays (not Canopy Lists).
 //
-// Imported in Elm/JsArray.can via:
+// Imported in Canopy/JsArray.can via:
 //   foreign import javascript "external/jsarray.js" as JsArrayFFI
 
 

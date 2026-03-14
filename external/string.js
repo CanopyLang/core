@@ -471,12 +471,11 @@ function toInt(str)
 		{
 			return _Maybe_Nothing;
 		}
-		var digit = code - 0x30;
-		if (total > 900719925474099 || (total === 900719925474099 && digit > 1))
+		total = 10 * total + (code - 0x30);
+		if (!Number.isSafeInteger(total))
 		{
 			return _Maybe_Nothing;
 		}
-		total = 10 * total + digit;
 	}
 
 	return i == start
@@ -494,7 +493,7 @@ function toInt(str)
  */
 function toFloat(s)
 {
-	if (s.length === 0 || !/^-?(\d+\.?\d*|\d*\.?\d+)([eE][+-]?\d+)?$/.test(s))
+	if (s.length === 0 || !/^[+-]?(\d+\.?\d*|\d*\.?\d+)([eE][+-]?\d+)?$/.test(s))
 	{
 		return _Maybe_Nothing;
 	}

@@ -41,6 +41,7 @@ tests =
         , transformTests
         , sliceTests
         , runtimeCrashTests
+        , extrasTests
         ]
 
 
@@ -325,4 +326,765 @@ runtimeCrashTests =
                             (initialize (32 ^ 2 - 1 * 32 + 1) (\i -> i))
                 in
                     Expect.equal (1 + 32 ^ 2 - 1 * 32 + 1) (length res)
+        ]
+
+
+extrasTests : Test
+extrasTests =
+    describe "Extras"
+        [ describe "removeAt"
+            [ test "removes middle element" <|
+                \() ->
+                    removeAt 1 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 3 ])
+            , test "removes first element" <|
+                \() ->
+                    removeAt 0 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 2, 3 ])
+            , test "removes last element" <|
+                \() ->
+                    removeAt 2 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2 ])
+            , test "out of bounds returns original" <|
+                \() ->
+                    removeAt 5 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3 ])
+            , test "negative index returns original" <|
+                \() ->
+                    removeAt -1 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3 ])
+            ]
+        , describe "insertAt"
+            [ test "inserts at middle" <|
+                \() ->
+                    insertAt 1 99 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 99, 2, 3 ])
+            , test "inserts at beginning" <|
+                \() ->
+                    insertAt 0 99 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 99, 1, 2, 3 ])
+            , test "inserts at end" <|
+                \() ->
+                    insertAt 3 99 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3, 99 ])
+            , test "clamps negative index to 0" <|
+                \() ->
+                    insertAt -5 99 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 99, 1, 2, 3 ])
+            ]
+        , describe "update"
+            [ test "updates element at index" <|
+                \() ->
+                    update 1 ((*) 10) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 20, 3 ])
+            , test "out of bounds returns original" <|
+                \() ->
+                    update 5 ((*) 10) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3 ])
+            , test "updates first element" <|
+                \() ->
+                    update 0 ((+) 100) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 101, 2, 3 ])
+            ]
+        , describe "mapToList"
+            [ test "maps and converts to list" <|
+                \() ->
+                    mapToList ((*) 2) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal [ 2, 4, 6 ]
+            , test "empty array gives empty list" <|
+                \() ->
+                    mapToList ((*) 2) empty
+                        |> Expect.equal []
+            , test "preserves order" <|
+                \() ->
+                    mapToList identity (fromList [ 3, 1, 2 ])
+                        |> Expect.equal [ 3, 1, 2 ]
+            ]
+        , describe "indexedMapToList"
+            [ test "includes index" <|
+                \() ->
+                    indexedMapToList (\i x -> ( i, x )) (fromList [ 10, 20, 30 ])
+                        |> Expect.equal [ ( 0, 10 ), ( 1, 20 ), ( 2, 30 ) ]
+            , test "uses index in computation" <|
+                \() ->
+                    indexedMapToList (\i x -> i + x) (fromList [ 10, 20, 30 ])
+                        |> Expect.equal [ 10, 21, 32 ]
+            , test "empty array gives empty list" <|
+                \() ->
+                    indexedMapToList (\i x -> ( i, x )) empty
+                        |> Expect.equal []
+            ]
+        , describe "member"
+            [ test "finds existing element" <|
+                \() ->
+                    member 2 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal True
+            , test "returns False for missing element" <|
+                \() ->
+                    member 9 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal False
+            , test "returns False for empty array" <|
+                \() ->
+                    member 1 empty
+                        |> Expect.equal False
+            ]
+        , describe "reverse"
+            [ test "reverses elements" <|
+                \() ->
+                    reverse (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 3, 2, 1 ])
+            , test "empty array stays empty" <|
+                \() ->
+                    reverse empty
+                        |> Expect.equal empty
+            , test "single element unchanged" <|
+                \() ->
+                    reverse (fromList [ 42 ])
+                        |> Expect.equal (fromList [ 42 ])
+            ]
+        , describe "intersperse"
+            [ test "places separator between elements" <|
+                \() ->
+                    intersperse 0 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 0, 2, 0, 3 ])
+            , test "single element unchanged" <|
+                \() ->
+                    intersperse 0 (fromList [ 1 ])
+                        |> Expect.equal (fromList [ 1 ])
+            , test "empty array unchanged" <|
+                \() ->
+                    intersperse 0 empty
+                        |> Expect.equal empty
+            , test "two elements" <|
+                \() ->
+                    intersperse 0 (fromList [ 1, 2 ])
+                        |> Expect.equal (fromList [ 1, 0, 2 ])
+            ]
+        , describe "apply"
+            [ test "applies each function to all values" <|
+                \() ->
+                    apply (fromList [ (*) 2, (*) 3 ]) (fromList [ 1, 2 ])
+                        |> Expect.equal (fromList [ 2, 4, 3, 6 ])
+            , test "empty functions gives empty result" <|
+                \() ->
+                    apply empty (fromList [ 1, 2 ])
+                        |> Expect.equal empty
+            , test "identity function preserves values" <|
+                \() ->
+                    apply (fromList [ identity ]) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3 ])
+            , test "apply single function" <|
+                \() ->
+                    apply (fromList [ (+) 10 ]) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 11, 12, 13 ])
+            , test "apply empty values" <|
+                \() ->
+                    apply (fromList [ (+) 10 ]) empty
+                        |> Expect.equal empty
+            ]
+        , describe "member direct"
+            [ test "found in large array" <|
+                \() ->
+                    member 50 (initialize 100 identity)
+                        |> Expect.equal True
+            , test "not found in large array" <|
+                \() ->
+                    member 100 (initialize 100 identity)
+                        |> Expect.equal False
+            ]
+        , describe "mapToList direct"
+            [ test "transforms elements" <|
+                \() ->
+                    mapToList String.fromInt (fromList [ 10, 20, 30 ])
+                        |> Expect.equal [ "10", "20", "30" ]
+            , test "single element" <|
+                \() ->
+                    mapToList ((*) 2) (fromList [ 5 ])
+                        |> Expect.equal [ 10 ]
+            ]
+        , describe "indexedMapToList direct"
+            [ test "index times value" <|
+                \() ->
+                    indexedMapToList (\i x -> i * x) (fromList [ 10, 20, 30 ])
+                        |> Expect.equal [ 0, 20, 60 ]
+            ]
+        , describe "large array operations"
+            [ test "indexedMap large" <|
+                \() ->
+                    indexedMap (\i x -> i + x) (initialize 100 identity)
+                        |> get 50
+                        |> Expect.equal (Just 100)
+            , test "append large arrays" <|
+                \() ->
+                    append (initialize 100 identity) (initialize 100 (\i -> i + 100))
+                        |> length
+                        |> Expect.equal 200
+            , test "append triggers builder path for large right array" <|
+                \() ->
+                    let
+                        left = initialize 200 identity
+                        right = initialize 200 (\i -> i + 200)
+                    in
+                    append left right
+                        |> length
+                        |> Expect.equal 400
+            , test "append very large triggers builder fold path" <|
+                \() ->
+                    let
+                        left = initialize 100 identity
+                        right = initialize 200 (\i -> i + 100)
+                    in
+                    append left right
+                        |> get 299
+                        |> Expect.equal (Just 299)
+            , test "map on multi-level tree array" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    map (\x -> x + 1) arr
+                        |> get 1050
+                        |> Expect.equal (Just 1051)
+            , test "indexedMap on multi-level tree" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    indexedMap (+) arr
+                        |> get 1050
+                        |> Expect.equal (Just 2100)
+            , test "foldl on multi-level tree" <|
+                \() ->
+                    foldl (+) 0 (initialize 1100 identity)
+                        |> Expect.equal (1099 * 1100 // 2)
+            , test "foldr on multi-level tree" <|
+                \() ->
+                    foldr (+) 0 (initialize 1100 identity)
+                        |> Expect.equal (1099 * 1100 // 2)
+            , test "mapToList on multi-level tree" <|
+                \() ->
+                    mapToList identity (initialize 100 identity)
+                        |> List.length
+                        |> Expect.equal 100
+            , test "indexedMapToList on multi-level tree" <|
+                \() ->
+                    indexedMapToList (\i x -> i + x) (initialize 100 identity)
+                        |> List.length
+                        |> Expect.equal 100
+            , test "member on multi-level tree" <|
+                \() ->
+                    member 500 (initialize 1100 identity)
+                        |> Expect.equal True
+            , test "apply on non-trivial arrays" <|
+                \() ->
+                    apply (fromList [ (+) 1, (*) 2, negate ]) (fromList [ 10, 20 ])
+                        |> Expect.equal (fromList [ 11, 21, 20, 40, -10, -20 ])
+            , test "reverse large array preserves elements" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    reverse arr
+                        |> get 0
+                        |> Expect.equal (Just 1099)
+            , test "intersperse large array" <|
+                \() ->
+                    intersperse 0 (initialize 100 identity)
+                        |> length
+                        |> Expect.equal 199
+            , test "filter large array preserves correct elements" <|
+                \() ->
+                    filter (\x -> x == 500) (initialize 1100 identity)
+                        |> toList
+                        |> Expect.equal [ 500 ]
+            , test "set in tree (not tail)" <|
+                \() ->
+                    set 10 999 (initialize 1100 identity)
+                        |> get 10
+                        |> Expect.equal (Just 999)
+            , test "insertAt beyond length clamps" <|
+                \() ->
+                    insertAt 100 99 (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3, 99 ])
+            , test "removeAt from large array" <|
+                \() ->
+                    removeAt 50 (initialize 1100 identity)
+                        |> length
+                        |> Expect.equal 1099
+            , test "update in tree node" <|
+                \() ->
+                    update 50 ((*) 2) (initialize 1100 identity)
+                        |> get 50
+                        |> Expect.equal (Just 100)
+            , test "append large right array uses builder path" <|
+                \() ->
+                    let
+                        left = initialize 50 identity
+                        right = initialize 150 (\i -> i + 50)
+                    in
+                    append left right
+                        |> length
+                        |> Expect.equal 200
+            , test "append with overflow creates new tree level" <|
+                \() ->
+                    let
+                        arr = initialize 1024 identity
+                    in
+                    push 1024 arr
+                        |> length
+                        |> Expect.equal 1025
+            , test "slice left from tree" <|
+                \() ->
+                    slice 100 500 (initialize 1100 identity)
+                        |> get 0
+                        |> Expect.equal (Just 100)
+            , test "slice right into tree" <|
+                \() ->
+                    slice 0 100 (initialize 1100 identity)
+                        |> length
+                        |> Expect.equal 100
+            , test "toIndexedList large array" <|
+                \() ->
+                    toIndexedList (initialize 100 identity)
+                        |> List.length
+                        |> Expect.equal 100
+            , test "fromList with exactly 64 elements (2 tree levels)" <|
+                \() ->
+                    fromList (List.range 1 64)
+                        |> get 63
+                        |> Expect.equal (Just 64)
+            , test "fromList with 1056 elements triggers deep tree" <|
+                \() ->
+                    fromList (List.range 1 1056)
+                        |> length
+                        |> Expect.equal 1056
+            , test "fromList with large list triggers multi-level tree building" <|
+                \() ->
+                    fromList (List.range 1 2048)
+                        |> get 2047
+                        |> Expect.equal (Just 2048)
+            , test "append two large arrays triggers builder fold with SubTree" <|
+                \() ->
+                    let
+                        left = initialize 1100 identity
+                        right = initialize 1100 (\i -> i + 1100)
+                    in
+                    append left right
+                        |> get 2199
+                        |> Expect.equal (Just 2199)
+            , test "append large array triggers appendTreeFoldHelper SubTree branch" <|
+                \() ->
+                    let
+                        left = initialize 33 identity
+                        right = initialize 100 (\i -> i + 33)
+                    in
+                    append left right
+                        |> get 132
+                        |> Expect.equal (Just 132)
+            , test "appendHelpBuilder notAppended == 0 branch" <|
+                \() ->
+                    let
+                        left = initialize 1056 identity
+                        right = initialize 1056 (\i -> i + 1056)
+                    in
+                    append left right
+                        |> length
+                        |> Expect.equal 2112
+            , test "slice deeply into multi-level tree" <|
+                \() ->
+                    let
+                        arr = initialize 2048 identity
+                    in
+                    slice 100 1900 arr
+                        |> length
+                        |> Expect.equal 1800
+            , test "slice triggers hoistTree" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    slice 0 33 arr
+                        |> length
+                        |> Expect.equal 33
+            , test "slice triggers sliceTree Leaf branch" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    slice 0 64 arr
+                        |> get 63
+                        |> Expect.equal (Just 63)
+            , test "insertTailInTree through existing SubTree" <|
+                \() ->
+                    let
+                        arr = initialize 1024 identity
+                    in
+                    push 1024 arr
+                        |> push 1025
+                        |> get 1025
+                        |> Expect.equal (Just 1025)
+            , test "builderToArray with reverseNodeList False" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    indexedMap (+) arr
+                        |> get 500
+                        |> Expect.equal (Just 1000)
+            , test "compressNodes with multiple subtrees" <|
+                \() ->
+                    fromList (List.range 1 2000)
+                        |> get 1999
+                        |> Expect.equal (Just 2000)
+            , test "sliceLeft removes first portion" <|
+                \() ->
+                    slice 500 1100 (initialize 1100 identity)
+                        |> get 0
+                        |> Expect.equal (Just 500)
+            , test "sliceLeft empty result" <|
+                \() ->
+                    slice 1100 1100 (initialize 1100 identity)
+                        |> length
+                        |> Expect.equal 0
+            , test "sliceRight into tail only" <|
+                \() ->
+                    let
+                        arr = initialize 40 identity
+                    in
+                    slice 0 35 arr
+                        |> length
+                        |> Expect.equal 35
+            , test "overflow in unsafeReplaceTail triggers new tree level" <|
+                \() ->
+                    let
+                        -- Build array with exactly 32*32 = 1024 elements
+                        -- Adding one more should trigger overflow
+                        arr = initialize 1024 identity
+                    in
+                    push 1024 arr
+                        |> get 1024
+                        |> Expect.equal (Just 1024)
+            , test "insertTailInTree Leaf branch" <|
+                \() ->
+                    let
+                        -- Create array that will cause insertTailInTree
+                        -- to encounter a Leaf node during insertion
+                        arr = initialize (32 * 32 + 1) identity
+                    in
+                    push (32 * 32 + 1) arr
+                        |> length
+                        |> Expect.equal (32 * 32 + 2)
+            , test "builderFromArray on multi-level tree" <|
+                \() ->
+                    let
+                        left = initialize 1100 identity
+                        right = initialize 200 (\i -> i + 1100)
+                    in
+                    -- This triggers builderFromArray with SubTree traversal
+                    append left right
+                        |> get 1299
+                        |> Expect.equal (Just 1299)
+            , test "sliceTree with empty sub result" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    -- Slice right to a point where tree needs pruning
+                    slice 0 33 arr
+                        |> length
+                        |> Expect.equal 33
+            , test "hoistTree with Leaf at first position" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    slice 0 32 arr
+                        |> length
+                        |> Expect.equal 32
+            , test "indexedMapHelper with SubTree traversal" <|
+                \() ->
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    indexedMap (\i x -> i + x) arr
+                        |> get 1050
+                        |> Expect.equal (Just 2100)
+            , test "get from tail of non-empty array" <|
+                \() ->
+                    let
+                        arr = initialize 35 identity
+                    in
+                    get 33 arr
+                        |> Expect.equal (Just 33)
+            , test "get from tree node (not tail)" <|
+                \() ->
+                    let
+                        arr = initialize 100 identity
+                    in
+                    get 10 arr
+                        |> Expect.equal (Just 10)
+            , test "set in tail vs tree" <|
+                \() ->
+                    let
+                        arr = initialize 100 identity
+                    in
+                    set 99 999 arr
+                        |> get 99
+                        |> Expect.equal (Just 999)
+            , test "translateIndex negative clamped to 0" <|
+                \() ->
+                    slice -1000 5 (initialize 10 identity)
+                        |> length
+                        |> Expect.equal 5
+            , test "translateIndex beyond length clamped" <|
+                \() ->
+                    slice 0 1000 (initialize 10 identity)
+                        |> length
+                        |> Expect.equal 10
+            , test "initialize exactly 32 elements (full leaf, no tail)" <|
+                \() ->
+                    let
+                        arr = initialize 32 identity
+                    in
+                    get 31 arr
+                        |> Expect.equal (Just 31)
+            , test "empty array fromList" <|
+                \() ->
+                    fromList []
+                        |> isEmpty
+                        |> Expect.equal True
+            , test "update negative index returns original" <|
+                \() ->
+                    update -1 ((*) 2) (fromList [1, 2, 3])
+                        |> Expect.equal (fromList [1, 2, 3])
+            , test "push triggers tree overflow at 1024 boundary" <|
+                \() ->
+                    let
+                        arr = List.foldl push empty (List.range 0 1023)
+                    in
+                    push 1024 arr
+                        |> length
+                        |> Expect.equal 1025
+            , test "push 32 times fills exactly one leaf" <|
+                \() ->
+                    List.foldl push empty (List.range 0 31)
+                        |> length
+                        |> Expect.equal 32
+            , test "push 33 times triggers first tree creation" <|
+                \() ->
+                    List.foldl push empty (List.range 0 32)
+                        |> get 32
+                        |> Expect.equal (Just 32)
+            , test "set out of bounds negative does nothing" <|
+                \() ->
+                    set -1 999 (initialize 10 identity)
+                        |> get 0
+                        |> Expect.equal (Just 0)
+            , test "set out of bounds positive does nothing" <|
+                \() ->
+                    set 100 999 (initialize 10 identity)
+                        |> length
+                        |> Expect.equal 10
+            , test "get negative index returns Nothing" <|
+                \() ->
+                    get -1 (initialize 10 identity)
+                        |> Expect.equal Nothing
+            , test "get beyond length returns Nothing" <|
+                \() ->
+                    get 10 (initialize 10 identity)
+                        |> Expect.equal Nothing
+            , test "slice from > to returns empty" <|
+                \() ->
+                    slice 5 3 (initialize 10 identity)
+                        |> isEmpty
+                        |> Expect.equal True
+            , test "intersperse empty array" <|
+                \() ->
+                    intersperse 0 empty
+                        |> isEmpty
+                        |> Expect.equal True
+            , test "removeAt negative returns original" <|
+                \() ->
+                    removeAt -1 (fromList [1, 2, 3])
+                        |> Expect.equal (fromList [1, 2, 3])
+            , test "removeAt beyond length returns original" <|
+                \() ->
+                    removeAt 5 (fromList [1, 2, 3])
+                        |> Expect.equal (fromList [1, 2, 3])
+            , test "intersperseHelper on empty list" <|
+                \() ->
+                    intersperse 0 (fromList [42])
+                        |> toList
+                        |> Expect.equal [42]
+            , test "slice left from tree reduces array" <|
+                \() ->
+                    let
+                        arr = initialize 200 identity
+                    in
+                    slice 100 200 arr
+                        |> get 0
+                        |> Expect.equal (Just 100)
+            , test "appendHelpBuilder with exact alignment" <|
+                \() ->
+                    let
+                        -- Create arrays where tail sizes sum to exactly 32
+                        left = initialize 1056 identity  -- 1056 = 33*32, tail is empty
+                        right = initialize 32 (\i -> i + 1056)  -- exactly one leaf
+                    in
+                    append left right
+                        |> length
+                        |> Expect.equal 1088
+            , test "initialize with tailLen 0 (multiple of 32)" <|
+                \() ->
+                    initialize 64 identity
+                        |> length
+                        |> Expect.equal 64
+            , test "initialize with tailLen non-zero" <|
+                \() ->
+                    initialize 65 identity
+                        |> get 64
+                        |> Expect.equal (Just 64)
+            , test "repeat creates correct array" <|
+                \() ->
+                    repeat 100 42
+                        |> get 99
+                        |> Expect.equal (Just 42)
+            , test "fromList with exactly 32 elements" <|
+                \() ->
+                    fromList (List.range 1 32)
+                        |> length
+                        |> Expect.equal 32
+            , test "fromList with 33 elements triggers tree building" <|
+                \() ->
+                    fromList (List.range 1 33)
+                        |> get 32
+                        |> Expect.equal (Just 33)
+            , test "fromList with 1024 elements" <|
+                \() ->
+                    fromList (List.range 1 1024)
+                        |> get 1023
+                        |> Expect.equal (Just 1024)
+            , test "slice from large array" <|
+                \() ->
+                    slice 10 50 (initialize 1100 identity)
+                        |> length
+                        |> Expect.equal 40
+            , test "filter on large array" <|
+                \() ->
+                    filter (\x -> modBy 2 x == 0) (initialize 100 identity)
+                        |> length
+                        |> Expect.equal 50
+            , test "insertTailInTree leaf level shift==5" <|
+                \() ->
+                    -- Build an array of exactly 32 elements (1 full leaf in tree, empty tail)
+                    -- then push to trigger insertTailInTree at shift==5 with pos >= tree length
+                    let
+                        arr = initialize 64 identity
+                    in
+                    push 64 arr
+                        |> get 64
+                        |> Expect.equal (Just 64)
+            , test "insertTailInTree creates new SubTree at non-leaf level" <|
+                \() ->
+                    -- 1056 = 33*32 elements fills tree completely, push triggers new SubTree path
+                    let
+                        arr = initialize 1056 identity
+                    in
+                    push 1056 arr
+                        |> get 1056
+                        |> Expect.equal (Just 1056)
+            , test "sliceTree empty sub slices away" <|
+                \() ->
+                    -- When slicing right to a point where a subtree becomes empty
+                    -- sliceTree should slice it away entirely (JsArray.slice 0 lastPos)
+                    let
+                        arr = initialize 1100 identity
+                    in
+                    slice 0 32 arr
+                        |> length
+                        |> Expect.equal 32
+            , test "hoistTree reduces depth when tree has only one child" <|
+                \() ->
+                    -- After slicing right, if the tree is too deep,
+                    -- hoistTree promotes the single SubTree child
+                    let
+                        arr = initialize 2048 identity
+                    in
+                    slice 0 33 arr
+                        |> get 0
+                        |> Expect.equal (Just 0)
+            , test "append with very large both arrays forces all builder paths" <|
+                \() ->
+                    let
+                        left = initialize 2048 identity
+                        right = initialize 2048 (\i -> i + 2048)
+                    in
+                    append left right
+                        |> length
+                        |> Expect.equal 4096
+            , test "builderFromArray flattens multi-level SubTree to leaf list" <|
+                \() ->
+                    let
+                        left = initialize 2048 identity
+                        right = initialize 200 (\i -> i + 2048)
+                    in
+                    append left right
+                        |> get 2247
+                        |> Expect.equal (Just 2247)
+            , test "appendTreeFoldHelper SubTree for medium sized right array" <|
+                \() ->
+                    -- Right array > 32 but <= 128 elements with tree containing SubTree
+                    let
+                        left = initialize 50 identity
+                        right = initialize 64 (\i -> i + 50)
+                    in
+                    append left right
+                        |> get 113
+                        |> Expect.equal (Just 113)
+            , test "appendHelpBuilder overflow when tails combine past 32" <|
+                \() ->
+                    -- Create scenario where builder.tail + new tail > 32
+                    let
+                        left = initialize 2048 identity
+                        right = initialize 2048 (\i -> i + 2048)
+                    in
+                    append left right
+                        |> get 4095
+                        |> Expect.equal (Just 4095)
+            , test "treeFromBuilder with many nodes triggers multi-level compression" <|
+                \() ->
+                    -- fromList with many elements builds a multi-level tree
+                    fromList (List.range 1 4000)
+                        |> get 3999
+                        |> Expect.equal (Just 4000)
+            , test "compressNodes processes remaining nodes recursively" <|
+                \() ->
+                    -- Large list creates >32 leaf nodes which requires
+                    -- compressNodes to recurse
+                    fromList (List.range 1 2048)
+                        |> length
+                        |> Expect.equal 2048
+            , test "sliceLeft through tree with multiple leaf nodes" <|
+                \() ->
+                    let
+                        arr = initialize 2048 identity
+                    in
+                    slice 500 2048 arr
+                        |> get 0
+                        |> Expect.equal (Just 500)
+            , test "emptyBuilder is never used directly in tests" <|
+                \() ->
+                    -- The emptyBuilder constant should work correctly
+                    Expect.equal 0 (length empty)
+            , test "appendHelpBuilder else branch (no overflow no exact)" <|
+                \() ->
+                    -- When builder.tail + tail < 32, they just append without creating node
+                    let
+                        left = initialize 1025 identity
+                        right = initialize 129 (\i -> i + 1025)
+                    in
+                    append left right
+                        |> length
+                        |> Expect.equal 1154
+            ]
         ]

@@ -1,0 +1,86 @@
+module Platform.Delegate exposing
+  ( delegate
+  , delegateWithBatch
+  , delegateSub
+  )
+
+{-|
+
+# Delegating Child Updates
+
+When building applications at scale, you often need to compose multiple
+independent TEA (The Canopy Architecture) modules. The `delegate` function
+maps a child's `(model, Cmd childMsg)` into the parent's domain.
+
+## Example
+
+    type Msg
+        = HeaderMsg Header.Msg
+        | SidebarMsg Sidebar.Msg
+
+    update : Msg -> Model -> ( Model, Cmd Msg )
+    update msg model =
+        case msg of
+            HeaderMsg headerMsg ->
+                delegate HeaderMsg
+                    (\m -> { model | header = m })
+                    (Header.update headerMsg model.header)
+
+            SidebarMsg sidebarMsg ->
+                delegate SidebarMsg
+                    (\m -> { model | sidebar = m })
+                    (Sidebar.update sidebarMsg model.sidebar)
+
+# Delegation
+@docs delegate, delegateWithBatch, delegateSub
+
+-}
+
+import Platform.Cmd as Cmd
+import Platform.Sub as Sub
+
+
+{-| Map a child update result into the parent's model and message types.
+
+Takes a message wrapper, a model updater, and the child's `(model, Cmd msg)`
+result. Returns the parent's `(model, Cmd parentMsg)`.
+
+    delegate HeaderMsg
+        (\m -> { model | header = m })
+        (Header.update headerMsg model.header)
+-}
+delegate : (childMsg -> parentMsg) -> (childModel -> parentModel) -> ( childModel, Cmd.Cmd childMsg ) -> ( parentModel, Cmd.Cmd parentMsg )
+delegate wrapMsg updateModel ( childModel, childCmd ) =
+    ( updateModel childModel
+    , Cmd.map wrapMsg childCmd
+    )
+
+
+{-| Like `delegate` but also accepts additional parent commands to batch.
+
+    delegateWithBatch HeaderMsg
+        (\m -> { model | header = m })
+        [ Ports.logNavigation "header" ]
+        (Header.update headerMsg model.header)
+-}
+delegateWithBatch : (childMsg -> parentMsg) -> (childModel -> parentModel) -> List (Cmd.Cmd parentMsg) -> ( childModel, Cmd.Cmd childMsg ) -> ( parentModel, Cmd.Cmd parentMsg )
+delegateWithBatch wrapMsg updateModel extraCmds ( childModel, childCmd ) =
+    ( updateModel childModel
+    , Cmd.batch (Cmd.map wrapMsg childCmd :: extraCmds)
+    )
+
+
+{-| Map a child subscription into the parent's message type.
+
+Use this in your `subscriptions` function to compose child subscriptions:
+
+    subscriptions : Model -> Sub Msg
+    subscriptions model =
+        Sub.batch
+            [ delegateSub HeaderMsg (Header.subscriptions model.header)
+            , delegateSub SidebarMsg (Sidebar.subscriptions model.sidebar)
+            ]
+-}
+delegateSub : (childMsg -> parentMsg) -> Sub.Sub childMsg -> Sub.Sub parentMsg
+delegateSub wrapMsg childSub =
+    Sub.map wrapMsg childSub

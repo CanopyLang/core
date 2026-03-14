@@ -10,6 +10,11 @@ module String exposing
   , toList, fromList
   , toUpper, toLower, pad, padLeft, padRight, trim, trimLeft, trimRight
   , map, filter, foldl, foldr, any, all
+  , toSentenceCase, toTitleCase, toCamelCase, toKebabCase, toSnakeCase, toPascalCase, decapitalize
+  , classify, dasherize, underscore, humanize
+  , surround, wrap, softWrap, wrapWith, ellipsis, softEllipsis
+  , clean, isBlank, insertAt, removeAt, replaceSlice, break
+  , countOccurrences, stripTags, nonEmpty, nonBlank
   )
 
 {-| A built-in representation for efficient string manipulation. String literals
@@ -46,13 +51,22 @@ Cosmetic operations such as padding with extra characters or trimming whitespace
 
 # Higher-Order Functions
 @docs map, filter, foldl, foldr, any, all
+
+# Case Conversions
+@docs toSentenceCase, toTitleCase, toCamelCase, toKebabCase, toSnakeCase, toPascalCase, decapitalize
+
+# Text Manipulation
+@docs classify, dasherize, underscore, humanize
+@docs surround, wrap, softWrap, wrapWith, ellipsis, softEllipsis
+@docs clean, isBlank, insertAt, removeAt, replaceSlice, break
+@docs countOccurrences, stripTags, nonEmpty, nonBlank
 -}
 
 import Basics exposing (..)
 import Bitwise
 import Char exposing (Char)
 import List exposing ((::))
-import Maybe exposing (Maybe)
+import Maybe exposing (Maybe(..))
 import Result exposing (Result)
 
 foreign import javascript "external/string.js" as StringFFI
@@ -87,7 +101,7 @@ characters with different widths.
 [u]: https://en.wikipedia.org/wiki/Unicode
 
 **Note:** JavaScript lets you use double quotes and single quotes interchangably.
-This is not true in Elm. You must use double quotes for a `String`, and you must
+This is not true in Canopy. You must use double quotes for a `String`, and you must
 use single quotes for a [`Char`](Char#Char).
 -}
 type String = String -- NOTE: The compiler provides the real implementation.
@@ -129,16 +143,18 @@ reverse =
 -}
 repeat : Int -> String -> String
 repeat n chunk =
-  repeatHelp n chunk ""
+  repeatHelp n "" chunk
 
 
 repeatHelp : Int -> String -> String -> String
-repeatHelp n chunk result =
+repeatHelp n result chunk =
   if n <= 0 then
     result
   else
-    repeatHelp (Bitwise.shiftRightBy 1 n) (chunk ++ chunk) <|
-      if Bitwise.and n 1 == 0 then result else result ++ chunk
+    repeatHelp
+      (Bitwise.shiftRightBy 1 n)
+      (if Bitwise.and n 1 == 1 then result ++ chunk else result)
+      (chunk ++ chunk)
 
 
 {-| Replace all occurrences of some substring.
@@ -615,3 +631,597 @@ any =
 all : (Char -> Bool) -> String -> Bool
 all =
   StringFFI.all
+
+
+
+-- SPLIT WORDS HELPER (private)
+
+
+isSeparator : Char -> Bool
+isSeparator c =
+  c == '_' || c == '-' || c == ' ' || c == '\t' || c == '\n' || c == '\r'
+
+
+splitWords : String -> List String
+splitWords str =
+  str
+    |> toList
+    |> splitWordsHelp
+    |> List.map fromList
+    |> List.filter isNonEmpty
+
+
+isNonEmpty : String -> Bool
+isNonEmpty s =
+  not (isEmpty s)
+
+
+splitWordsHelp : List Char -> List (List Char)
+splitWordsHelp chars =
+  List.foldl splitWordsStep ([], []) chars
+    |> finalizeSplitWords
+
+
+splitWordsStep : Char -> (List Char, List (List Char)) -> (List Char, List (List Char))
+splitWordsStep c (current, result) =
+  if isSeparator c then
+    if List.isEmpty current then
+      ([], result)
+    else
+      ([], List.reverse current :: result)
+  else
+    splitWordsCharStep c current result
+
+
+splitWordsCharStep : Char -> List Char -> List (List Char) -> (List Char, List (List Char))
+splitWordsCharStep c current result =
+  if List.isEmpty current then
+    ([c], result)
+  else
+    splitWordsTransition c current result
+
+
+splitWordsTransition : Char -> List Char -> List (List Char) -> (List Char, List (List Char))
+splitWordsTransition c current result =
+  let
+    prevChar =
+      listHead current
+  in
+    if Char.isUpper c && isLowerChar prevChar then
+      ([c], List.reverse current :: result)
+    else if Char.isLower c && isUpperChar prevChar && List.length current > 1 then
+      let
+        lastUpper =
+          listHead current
+
+        rest =
+          listTail current
+      in
+        ([c, lastUpper], List.reverse rest :: result)
+    else
+      (c :: current, result)
+
+
+finalizeSplitWords : (List Char, List (List Char)) -> List (List Char)
+finalizeSplitWords (current, result) =
+  if List.isEmpty current then
+    List.reverse result
+  else
+    List.reverse (List.reverse current :: result)
+
+
+listHead : List Char -> Char
+listHead chars =
+  Maybe.withDefault ' ' (List.head chars)
+
+
+listTail : List Char -> List Char
+listTail chars =
+  Maybe.withDefault [] (List.tail chars)
+
+
+isLowerChar : Char -> Bool
+isLowerChar c =
+  Char.isAlpha c && Char.isLower c
+
+
+isUpperChar : Char -> Bool
+isUpperChar c =
+  Char.isAlpha c && Char.isUpper c
+
+
+
+-- CASE CONVERSIONS
+
+
+{-| Convert a string to sentence case. The first character is uppercased,
+the rest is lowercased.
+
+    toSentenceCase "hello world" == "Hello world"
+    toSentenceCase "HELLO" == "Hello"
+    toSentenceCase "" == ""
+-}
+toSentenceCase : String -> String
+toSentenceCase str =
+  case uncons str of
+    Nothing ->
+      ""
+
+    Just (first, rest) ->
+      cons (Char.toUpper first) (toLower rest)
+
+
+{-| Convert a string to title case, capitalizing the first letter of each word.
+
+    toTitleCase "hello world" == "Hello World"
+    toTitleCase "once upon a time" == "Once Upon A Time"
+    toTitleCase "" == ""
+-}
+toTitleCase : String -> String
+toTitleCase str =
+  str
+    |> words
+    |> List.map capitalizeWord
+    |> join " "
+
+
+capitalizeWord : String -> String
+capitalizeWord str =
+  case uncons str of
+    Nothing ->
+      ""
+
+    Just (first, rest) ->
+      cons (Char.toUpper first) rest
+
+
+{-| Convert a string to camelCase.
+
+    toCamelCase "hello_world" == "helloWorld"
+    toCamelCase "Hello World" == "helloWorld"
+    toCamelCase "kebab-case" == "kebabCase"
+    toCamelCase "" == ""
+-}
+toCamelCase : String -> String
+toCamelCase str =
+  case splitWords str of
+    [] ->
+      ""
+
+    first :: rest ->
+      toLower first ++ concat (List.map capitalizeWord rest)
+
+
+{-| Convert a string to kebab-case (lowercase words separated by hyphens).
+
+    toKebabCase "helloWorld" == "hello-world"
+    toKebabCase "Hello World" == "hello-world"
+    toKebabCase "snake_case" == "snake-case"
+    toKebabCase "" == ""
+-}
+toKebabCase : String -> String
+toKebabCase str =
+  str
+    |> splitWords
+    |> List.map toLower
+    |> join "-"
+
+
+{-| Convert a string to snake_case (lowercase words separated by underscores).
+
+    toSnakeCase "helloWorld" == "hello_world"
+    toSnakeCase "Hello World" == "hello_world"
+    toSnakeCase "kebab-case" == "kebab_case"
+    toSnakeCase "" == ""
+-}
+toSnakeCase : String -> String
+toSnakeCase str =
+  str
+    |> splitWords
+    |> List.map toLower
+    |> join "_"
+
+
+{-| Convert a string to PascalCase (each word capitalized, no separators).
+
+    toPascalCase "hello_world" == "HelloWorld"
+    toPascalCase "hello world" == "HelloWorld"
+    toPascalCase "camelCase" == "CamelCase"
+    toPascalCase "" == ""
+-}
+toPascalCase : String -> String
+toPascalCase str =
+  str
+    |> splitWords
+    |> List.map capitalizeWord
+    |> concat
+
+
+{-| Lowercase the first character of a string.
+
+    decapitalize "Hello" == "hello"
+    decapitalize "HELLO" == "hELLO"
+    decapitalize "" == ""
+-}
+decapitalize : String -> String
+decapitalize str =
+  case uncons str of
+    Nothing ->
+      ""
+
+    Just (first, rest) ->
+      cons (Char.toLower first) rest
+
+
+
+-- TEXT MANIPULATION
+
+
+{-| Convert a string to a class name (same as PascalCase). Useful for
+generating class names from descriptive strings.
+
+    classify "hello_world" == "HelloWorld"
+    classify "some-component" == "SomeComponent"
+    classify "" == ""
+-}
+classify : String -> String
+classify =
+  toPascalCase
+
+
+{-| Replace underscores and spaces with dashes.
+
+    dasherize "hello_world" == "hello-world"
+    dasherize "hello world" == "hello-world"
+    dasherize "already-dashed" == "already-dashed"
+-}
+dasherize : String -> String
+dasherize str =
+  str
+    |> replace "_" "-"
+    |> replace " " "-"
+
+
+{-| Replace dashes and spaces with underscores.
+
+    underscore "hello-world" == "hello_world"
+    underscore "hello world" == "hello_world"
+    underscore "already_underscored" == "already_underscored"
+-}
+underscore : String -> String
+underscore str =
+  str
+    |> replace "-" "_"
+    |> replace " " "_"
+
+
+{-| Convert a string to a human-readable form. Splits on word boundaries,
+lowercases all words, and capitalizes the first character.
+
+    humanize "hello_world" == "Hello world"
+    humanize "helloWorld" == "Hello world"
+    humanize "XMLParser" == "Xml parser"
+    humanize "" == ""
+-}
+humanize : String -> String
+humanize str =
+  str
+    |> splitWords
+    |> List.map toLower
+    |> join " "
+    |> toSentenceCase
+
+
+{-| Surround a string with another string on both sides.
+
+    surround "\"" "hello" == "\"hello\""
+    surround "(" "abc" == "(abc("
+    surround "--" "text" == "--text--"
+-}
+surround : String -> String -> String
+surround wrapper str =
+  wrapper ++ str ++ wrapper
+
+
+{-| Word wrap a string at a given width, inserting newlines. Words that
+exceed the width are placed on their own line.
+
+    wrap 10 "hello world foo" == "hello\nworld foo"
+    wrap 5 "hi there" == "hi\nthere"
+    wrap 80 "short" == "short"
+-}
+wrap : Int -> String -> String
+wrap width str =
+  wrapWith "\n" width str
+
+
+{-| Soft word wrap a string at a given width. Only breaks at spaces,
+never mid-word. Same as `wrap` but makes the soft-break intent explicit.
+
+    softWrap 10 "hello world foo" == "hello\nworld foo"
+    softWrap 5 "hi there" == "hi\nthere"
+    softWrap 80 "short" == "short"
+-}
+softWrap : Int -> String -> String
+softWrap width str =
+  wrapWith "\n" width str
+
+
+{-| Word wrap a string at a given width using a custom separator instead
+of a newline.
+
+    wrapWith "<br>" 5 "hi there" == "hi<br>there"
+    wrapWith "\n" 10 "hello world" == "hello\nworld"
+-}
+wrapWith : String -> Int -> String -> String
+wrapWith separator width str =
+  str
+    |> words
+    |> wrapWordsHelp width
+    |> join separator
+
+
+wrapWordsHelp : Int -> List String -> List String
+wrapWordsHelp width wordList =
+  List.foldl (wrapWordStep width) [] wordList
+    |> List.map joinReversedWords
+    |> List.reverse
+
+
+joinReversedWords : List String -> String
+joinReversedWords lineWords =
+  join " " (List.reverse lineWords)
+
+
+wrapWordStep : Int -> String -> List (List String) -> List (List String)
+wrapWordStep width word acc =
+  case acc of
+    [] ->
+      [[word]]
+
+    currentLine :: restLines ->
+      let
+        currentLen =
+          lineLength currentLine
+
+        wordLen =
+          length word
+
+        newLen =
+          if currentLen == 0 then wordLen else currentLen + 1 + wordLen
+      in
+        if newLen <= width then
+          (word :: currentLine) :: restLines
+        else
+          [word] :: currentLine :: restLines
+
+
+lineLength : List String -> Int
+lineLength wordList =
+  let
+    totalChars =
+      List.foldl lineLengthStep 0 wordList
+
+    spaces =
+      List.length wordList - 1
+  in
+    if spaces < 0 then 0 else totalChars + spaces
+
+
+lineLengthStep : String -> Int -> Int
+lineLengthStep w acc =
+  acc + length w
+
+
+{-| Truncate a string to a given length, appending "..." if truncated.
+The resulting string (including ellipsis) will be at most `maxLen` characters.
+
+    ellipsis 5 "Hello World" == "He..."
+    ellipsis 10 "Hello" == "Hello"
+    ellipsis 3 "Hello" == "..."
+-}
+ellipsis : Int -> String -> String
+ellipsis maxLen str =
+  if length str <= maxLen then
+    str
+  else if maxLen <= 3 then
+    left maxLen "..."
+  else
+    left (maxLen - 3) str ++ "..."
+
+
+{-| Truncate a string at a word boundary, appending "..." if truncated.
+Finds the last space before the limit and truncates there.
+
+    softEllipsis 10 "Hello beautiful world" == "Hello..."
+    softEllipsis 50 "short" == "short"
+    softEllipsis 3 "Hello World" == "..."
+-}
+softEllipsis : Int -> String -> String
+softEllipsis maxLen str =
+  if length str <= maxLen then
+    str
+  else if maxLen <= 3 then
+    left maxLen "..."
+  else
+    let
+      truncated =
+        left (maxLen - 3) str
+
+      lastSpaceIdx =
+        findLastSpace truncated
+    in
+      if lastSpaceIdx <= 0 then
+        left (maxLen - 3) str ++ "..."
+      else
+        left lastSpaceIdx truncated ++ "..."
+
+
+findLastSpace : String -> Int
+findLastSpace str =
+  findLastSpaceHelp (toList str) 0 0
+
+
+findLastSpaceHelp : List Char -> Int -> Int -> Int
+findLastSpaceHelp chars idx lastFound =
+  case chars of
+    [] ->
+      lastFound
+
+    c :: rest ->
+      if c == ' ' then
+        findLastSpaceHelp rest (idx + 1) idx
+      else
+        findLastSpaceHelp rest (idx + 1) lastFound
+
+
+{-| Collapse all consecutive whitespace into single spaces and trim
+leading/trailing whitespace.
+
+    clean "  hello   world  " == "hello world"
+    clean "\t\nhello\t\tworld\n" == "hello world"
+    clean "" == ""
+-}
+clean : String -> String
+clean str =
+  str
+    |> words
+    |> List.filter isNonEmpty
+    |> join " "
+
+
+{-| Check if a string is blank (empty or contains only whitespace).
+
+    isBlank "" == True
+    isBlank "   " == True
+    isBlank "\t\n" == True
+    isBlank "hello" == False
+-}
+isBlank : String -> Bool
+isBlank str =
+  isEmpty (trim str)
+
+
+{-| Insert a substring at a given position in a string.
+
+    insertAt 5 "beautiful " "Hello world" == "Hello beautiful world"
+    insertAt 0 "Hey " "there" == "Hey there"
+    insertAt 5 "!" "Hello" == "Hello!"
+-}
+insertAt : Int -> String -> String -> String
+insertAt pos substr str =
+  left pos str ++ substr ++ dropLeft pos str
+
+
+{-| Remove a range of characters from a string, given a start position
+and a number of characters to remove.
+
+    removeAt 5 6 "Hello world!" == "Hello!"
+    removeAt 0 5 "Hello world" == " world"
+    removeAt 0 0 "Hello" == "Hello"
+-}
+removeAt : Int -> Int -> String -> String
+removeAt start len str =
+  left start str ++ dropLeft (start + len) str
+
+
+{-| Replace a range of characters in a string with a new substring.
+Takes the replacement string, start index, and end index.
+
+    replaceSlice "universe" 6 11 "Hello world!" == "Hello universe!"
+    replaceSlice "" 5 11 "Hello world!" == "Hello!"
+    replaceSlice "Hi" 0 5 "Hello world" == "Hi world"
+-}
+replaceSlice : String -> Int -> Int -> String -> String
+replaceSlice replacement start end str =
+  left start str ++ replacement ++ dropLeft end str
+
+
+{-| Split a string at a given position into a tuple of (left, right).
+
+    break 5 "Hello world" == ("Hello", " world")
+    break 0 "Hello" == ("", "Hello")
+    break 10 "Hi" == ("Hi", "")
+-}
+break : Int -> String -> (String, String)
+break pos str =
+  (left pos str, dropLeft pos str)
+
+
+{-| Count the number of non-overlapping occurrences of a substring.
+
+    countOccurrences "a" "abracadabra" == 5
+    countOccurrences "ab" "abcabc" == 2
+    countOccurrences "z" "hello" == 0
+    countOccurrences "" "hello" == 0
+-}
+countOccurrences : String -> String -> Int
+countOccurrences needle haystack =
+  if isEmpty needle then
+    0
+  else
+    List.length (indexes needle haystack)
+
+
+{-| Remove HTML tags from a string. Uses a simple approach of stripping
+everything between `<` and `>` characters.
+
+    stripTags "<p>Hello</p>" == "Hello"
+    stripTags "<b>bold</b> and <i>italic</i>" == "bold and italic"
+    stripTags "no tags" == "no tags"
+    stripTags "" == ""
+-}
+stripTags : String -> String
+stripTags str =
+  str
+    |> toList
+    |> stripTagsHelp False []
+    |> List.reverse
+    |> fromList
+
+
+stripTagsHelp : Bool -> List Char -> List Char -> List Char
+stripTagsHelp inTag acc chars =
+  case chars of
+    [] ->
+      acc
+
+    c :: rest ->
+      if c == '<' then
+        stripTagsHelp True acc rest
+      else if c == '>' then
+        stripTagsHelp False acc rest
+      else if inTag then
+        stripTagsHelp True acc rest
+      else
+        stripTagsHelp False (c :: acc) rest
+
+
+{-| Return `Nothing` if the string is empty, or `Just` the string otherwise.
+
+    nonEmpty "" == Nothing
+    nonEmpty "hello" == Just "hello"
+    nonEmpty " " == Just " "
+-}
+nonEmpty : String -> Maybe String
+nonEmpty str =
+  if isEmpty str then
+    Nothing
+  else
+    Just str
+
+
+{-| Return `Nothing` if the string is blank (empty or only whitespace),
+or `Just` the string otherwise.
+
+    nonBlank "" == Nothing
+    nonBlank "   " == Nothing
+    nonBlank "hello" == Just "hello"
+    nonBlank " hi " == Just " hi "
+-}
+nonBlank : String -> Maybe String
+nonBlank str =
+  if isBlank str then
+    Nothing
+  else
+    Just str

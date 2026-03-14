@@ -159,6 +159,20 @@ tests =
 
       ]
 
+    , describe "isJust Tests"
+      [ test "isJust on Just" <|
+          \() -> Expect.equal True (Maybe.isJust (Just 42))
+      , test "isJust on Nothing" <|
+          \() -> Expect.equal False (Maybe.isJust Nothing)
+      ]
+
+    , describe "destruct Tests"
+      [ test "destruct on Just" <|
+          \() -> Expect.equal 10 (Maybe.destruct 0 (\x -> x * 2) (Just 5))
+      , test "destruct on Nothing" <|
+          \() -> Expect.equal 0 (Maybe.destruct 0 (\x -> x * 2) Nothing)
+      ]
+
     , describe "Chaining Maybes Tests"
 
       [ describe "andThen Tests"

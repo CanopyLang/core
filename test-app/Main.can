@@ -1,0 +1,128 @@
+module Main exposing (main)
+
+{-| A Browser.element application that exercises the Task effect manager.
+Calls Task.perform and Task.attempt with various task combinations,
+exercising init, onEffects, onSelfMsg, spawnCmd, cmdMap, and the
+Perform/MyCmd constructors. Also exercises the lambda chains inside
+map2 through map5 via Task.perform.
+-}
+
+import Basics exposing (..)
+import Browser
+import Html exposing (Html, div, text)
+import List
+import Result exposing (Result(..))
+import String
+import Task
+
+
+type alias Model =
+    { results : List String
+    }
+
+
+type Msg
+    = GotValue Int
+    | GotString String
+    | GotResult (Result String Int)
+    | GotMap2 Int
+    | GotMap3 Int
+    | GotMap4 Int
+    | GotMap5 Int
+    | GotSequence (List Int)
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = subscriptions
+        }
+
+
+init : () -> ( Model, Cmd Msg )
+init _ =
+    ( { results = [] }
+    , Cmd.batch
+        [ Task.perform GotValue (Task.succeed 42)
+        , Task.perform GotString (Task.succeed "hello" |> Task.map (\s -> s ++ " world"))
+        , Task.attempt GotResult (Task.succeed 99)
+        , Task.attempt GotResult (Task.fail "expected error")
+        , Task.perform GotMap2
+            (Task.map2 (+) (Task.succeed 10) (Task.succeed 20))
+        , Task.perform GotMap3
+            (Task.map3 (\a b c -> a + b + c) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3))
+        , Task.perform GotMap4
+            (Task.map4 (\a b c d -> a + b + c + d) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3) (Task.succeed 4))
+        , Task.perform GotMap5
+            (Task.map5 (\a b c d e -> a + b + c + d + e) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3) (Task.succeed 4) (Task.succeed 5))
+        , Task.perform GotSequence
+            (Task.sequence [ Task.succeed 10, Task.succeed 20, Task.succeed 30 ])
+        ]
+    )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        GotValue n ->
+            ( { model | results = ("GotValue " ++ String.fromInt n) :: model.results }
+            , Cmd.none
+            )
+
+        GotString s ->
+            ( { model | results = ("GotString " ++ s) :: model.results }
+            , Cmd.none
+            )
+
+        GotResult result ->
+            let
+                label =
+                    case result of
+                        Ok n ->
+                            "GotResult Ok " ++ String.fromInt n
+
+                        Err e ->
+                            "GotResult Err " ++ e
+            in
+            ( { model | results = label :: model.results }
+            , Cmd.none
+            )
+
+        GotMap2 n ->
+            ( { model | results = ("GotMap2 " ++ String.fromInt n) :: model.results }
+            , Cmd.none
+            )
+
+        GotMap3 n ->
+            ( { model | results = ("GotMap3 " ++ String.fromInt n) :: model.results }
+            , Cmd.none
+            )
+
+        GotMap4 n ->
+            ( { model | results = ("GotMap4 " ++ String.fromInt n) :: model.results }
+            , Cmd.none
+            )
+
+        GotMap5 n ->
+            ( { model | results = ("GotMap5 " ++ String.fromInt n) :: model.results }
+            , Cmd.none
+            )
+
+        GotSequence items ->
+            ( { model | results = ("GotSequence " ++ String.fromInt (List.length items)) :: model.results }
+            , Cmd.none
+            )
+
+
+view : Model -> Html Msg
+view model =
+    div []
+        (List.map (\r -> div [] [ text r ]) model.results)
+
+
+subscriptions : Model -> Sub Msg
+subscriptions _ =
+    Sub.none

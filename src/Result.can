@@ -4,10 +4,11 @@ module Result exposing
   , map, map2, map3, map4, map5
   , andThen
   , toMaybe, fromMaybe, mapError
+  , isOk
   )
 
 {-| A `Result` is the result of a computation that may fail. This is a great
-way to manage errors in Elm.
+way to manage errors in Canopy.
 
 # Type and Constructors
 @docs Result
@@ -273,7 +274,7 @@ fromMaybe err maybe =
 
 -- FOR INTERNAL USE ONLY
 --
--- Use `case` expressions for this in Elm code!
+-- Use `case` expressions for this in Canopy code!
 
 
 isOk : Result x a -> Bool

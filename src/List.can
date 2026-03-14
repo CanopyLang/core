@@ -5,9 +5,17 @@ module List exposing
   , append, concat, concatMap, intersperse, map2, map3, map4, map5
   , sort, sortBy, sortWith
   , isEmpty, head, tail, take, drop, partition, unzip
+  , unique, uniqueBy, find, findIndex, elemIndex
+  , groupWhile, zip, zip3, unzip3
+  , scanl, scanr, iterate
+  , init, last, getAt, setAt, removeAt, updateAt, insertAt, swapAt
+  , splitAt, splitWhen, takeWhile, dropWhile, span, break
+  , interweave, transpose, subsequences, permutations
+  , count, cycle, lift2, andMap, reverseMap
+  , minimumBy, maximumBy, minimumWith, maximumWith
   )
 
-{-| You can create a `List` in Elm with the `[1,2,3]` syntax, so lists are
+{-| You can create a `List` in Canopy with the `[1,2,3]` syntax, so lists are
 used all over the place. This module has a bunch of functions to help you work
 with them!
 
@@ -696,3 +704,796 @@ unzip pairs =
 unzipHelper : (a,b) -> (List a, List b) -> (List a, List b)
 unzipHelper (x,y) (xs,ys) =
   (cons x xs, cons y ys)
+
+
+
+-- EXTRAS
+
+
+{-| Remove duplicate values, preserving the first occurrence of each element.
+Uses O(n^2) equality checking.
+
+    unique [1,2,1,3,2] == [1,2,3]
+    unique [] == []
+    unique [1] == [1]
+-}
+unique : List a -> List a
+unique list =
+  uniqueHelp [] list
+
+
+uniqueHelp : List a -> List a -> List a
+uniqueHelp seen remaining =
+  case remaining of
+    [] ->
+      []
+
+    x :: xs ->
+      if member x seen then
+        uniqueHelp seen xs
+
+      else
+        cons x (uniqueHelp (cons x seen) xs)
+
+
+{-| Remove duplicates by a derived key, preserving the first occurrence.
+
+    uniqueBy String.length ["mouse","cat","dog","bear"] == ["mouse","cat","bear"]
+    uniqueBy identity [1,2,1] == [1,2]
+-}
+uniqueBy : (a -> comparable) -> List a -> List a
+uniqueBy toKey list =
+  let
+    step x ( keys, acc ) =
+      let
+        k = toKey x
+      in
+        if member k keys then
+          ( keys, acc )
+        else
+          ( cons k keys, cons x acc )
+  in
+    let
+      ( _, result ) =
+        foldl step ( [], [] ) list
+    in
+      reverse result
+
+
+{-| Find the first element that satisfies the predicate.
+
+    find (\x -> x > 3) [1,2,3,4,5] == Just 4
+    find (\x -> x > 10) [1,2,3] == Nothing
+-}
+find : (a -> Bool) -> List a -> Maybe a
+find pred list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: xs ->
+      if pred x then
+        Just x
+
+      else
+        find pred xs
+
+
+{-| Find the index of the first element that satisfies the predicate.
+
+    findIndex (\x -> x > 3) [1,2,3,4,5] == Just 3
+    findIndex (\x -> x > 10) [1,2,3] == Nothing
+-}
+findIndex : (a -> Bool) -> List a -> Maybe Int
+findIndex pred list =
+  findIndexHelp 0 pred list
+
+
+findIndexHelp : Int -> (a -> Bool) -> List a -> Maybe Int
+findIndexHelp i pred list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: xs ->
+      if pred x then
+        Just i
+
+      else
+        findIndexHelp (i + 1) pred xs
+
+
+{-| Find the index of the first occurrence of an element.
+
+    elemIndex 3 [1,2,3,4] == Just 2
+    elemIndex 5 [1,2,3,4] == Nothing
+-}
+elemIndex : a -> List a -> Maybe Int
+elemIndex target list =
+  findIndex (elemIndexHelper target) list
+
+
+elemIndexHelper : a -> a -> Bool
+elemIndexHelper target x =
+  x == target
+
+
+{-| Group consecutive elements that satisfy a binary predicate.
+
+    groupWhile (\a b -> a == b) [1,1,2,2,2,3] == [[1,1],[2,2,2],[3]]
+    groupWhile (\a b -> b - a <= 1) [1,2,3,5,6,8] == [[1,2,3],[5,6],[8]]
+    groupWhile (\_ _ -> True) [1,2,3] == [[1,2,3]]
+    groupWhile (\_ _ -> True) [] == []
+-}
+groupWhile : (a -> a -> Bool) -> List a -> List (List a)
+groupWhile pred list =
+  case list of
+    [] ->
+      []
+
+    x :: xs ->
+      let
+        ( group, rest ) =
+          groupWhileHelp pred x xs
+      in
+        cons group (groupWhile pred rest)
+
+
+groupWhileHelp : (a -> a -> Bool) -> a -> List a -> ( List a, List a )
+groupWhileHelp pred prev list =
+  case list of
+    [] ->
+      ( [prev], [] )
+
+    x :: xs ->
+      if pred prev x then
+        let
+          ( group, rest ) =
+            groupWhileHelp pred x xs
+        in
+          ( cons prev group, rest )
+
+      else
+        ( [prev], list )
+
+
+{-| Combine two lists into a list of pairs.
+
+    zip [1,2,3] ["a","b","c"] == [(1,"a"),(2,"b"),(3,"c")]
+    zip [1,2] ["a","b","c"] == [(1,"a"),(2,"b")]
+-}
+zip : List a -> List b -> List (a, b)
+zip xs ys =
+  map2 zipPair xs ys
+
+
+zipPair : a -> b -> (a, b)
+zipPair a b =
+  (a, b)
+
+
+{-| Combine three lists into a list of triples.
+
+    zip3 [1,2] ["a","b"] [True,False] == [(1,"a",True),(2,"b",False)]
+-}
+zip3 : List a -> List b -> List c -> List (a, b, c)
+zip3 xs ys zs =
+  map3 zip3Triple xs ys zs
+
+
+zip3Triple : a -> b -> c -> (a, b, c)
+zip3Triple a b c =
+  (a, b, c)
+
+
+{-| Decompose a list of triples into a triple of lists.
+
+    unzip3 [(1,"a",True),(2,"b",False)] == ([1,2],["a","b"],[True,False])
+    unzip3 [] == ([],[],[])
+-}
+unzip3 : List (a, b, c) -> (List a, List b, List c)
+unzip3 triples =
+  foldr unzip3Helper ([], [], []) triples
+
+
+unzip3Helper : (a, b, c) -> (List a, List b, List c) -> (List a, List b, List c)
+unzip3Helper (a, b, c) (as_, bs, cs) =
+  (cons a as_, cons b bs, cons c cs)
+
+
+{-| Reduce a list from the left, collecting each intermediate result.
+The initial accumulator value is included as the first element.
+
+    scanl (+) 0 [1,2,3] == [0,1,3,6]
+    scanl (::) [] [1,2,3] == [[], [1], [2,1], [3,2,1]]
+-}
+scanl : (a -> b -> b) -> b -> List a -> List b
+scanl fn acc list =
+  scanlHelper fn acc list []
+    |> reverse
+
+
+scanlHelper : (a -> b -> b) -> b -> List a -> List b -> List b
+scanlHelper fn acc list results =
+  case list of
+    [] ->
+      cons acc results
+
+    x :: xs ->
+      scanlHelper fn (fn x acc) xs (cons acc results)
+
+
+{-| Reduce a list from the right, collecting each intermediate result.
+The initial accumulator value is included as the last element.
+
+    scanr (+) 0 [1,2,3] == [6,5,3,0]
+-}
+scanr : (a -> b -> b) -> b -> List a -> List b
+scanr fn acc list =
+  case list of
+    [] ->
+      [acc]
+
+    x :: xs ->
+      let
+        rest = scanr fn acc xs
+      in
+        case rest of
+          top :: _ ->
+            cons (fn x top) rest
+
+          [] ->
+            [fn x acc]
+
+
+{-| Generate a list by applying a function repeatedly.
+
+    iterate 5 (\x -> x * 2) 1 == [1, 2, 4, 8, 16]
+    iterate 0 (\x -> x + 1) 0 == []
+    iterate 3 (\x -> x ++ "!") "hi" == ["hi", "hi!", "hi!!"]
+-}
+iterate : Int -> (a -> a) -> a -> List a
+iterate n fn seed =
+  iterateHelp n fn seed []
+    |> reverse
+
+
+iterateHelp : Int -> (a -> a) -> a -> List a -> List a
+iterateHelp n fn current acc =
+  if n <= 0 then
+    acc
+
+  else
+    iterateHelp (n - 1) fn (fn current) (cons current acc)
+
+
+{-| Return all elements except the last one.
+
+    init [1,2,3] == Just [1,2]
+    init [1] == Just []
+    init [] == Nothing
+-}
+init : List a -> Maybe (List a)
+init list =
+  case list of
+    [] ->
+      Nothing
+
+    _ ->
+      Just (take (length list - 1) list)
+
+
+{-| Return the last element of a list.
+
+    last [1,2,3] == Just 3
+    last [] == Nothing
+-}
+last : List a -> Maybe a
+last list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: [] ->
+      Just x
+
+    _ :: xs ->
+      last xs
+
+
+{-| Get the element at the given index (zero-based). Returns Nothing if the
+index is out of bounds.
+
+    getAt 1 [1,2,3] == Just 2
+    getAt 5 [1,2,3] == Nothing
+    getAt -1 [1,2,3] == Nothing
+-}
+getAt : Int -> List a -> Maybe a
+getAt i list =
+  if i < 0 then
+    Nothing
+
+  else
+    head (drop i list)
+
+
+{-| Set the element at the given index. If the index is out of bounds, the
+list is returned unchanged.
+
+    setAt 1 99 [1,2,3] == [1,99,3]
+    setAt 5 99 [1,2,3] == [1,2,3]
+-}
+setAt : Int -> a -> List a -> List a
+setAt i value list =
+  updateAt i (setAtHelper value) list
+
+
+setAtHelper : a -> a -> a
+setAtHelper value _ =
+  value
+
+
+{-| Remove the element at the given index. If the index is out of bounds, the
+list is returned unchanged.
+
+    removeAt 1 [1,2,3] == [1,3]
+    removeAt 5 [1,2,3] == [1,2,3]
+-}
+removeAt : Int -> List a -> List a
+removeAt i list =
+  if i < 0 then
+    list
+
+  else
+    let
+      front = take i list
+      back = drop (i + 1) list
+    in
+      if length front < i then
+        list
+
+      else
+        append front back
+
+
+{-| Update the element at the given index by applying a function. If the index
+is out of bounds, the list is returned unchanged.
+
+    updateAt 1 (\x -> x * 10) [1,2,3] == [1,20,3]
+    updateAt 5 (\x -> x * 10) [1,2,3] == [1,2,3]
+-}
+updateAt : Int -> (a -> a) -> List a -> List a
+updateAt i fn list =
+  if i < 0 then
+    list
+
+  else
+    let
+      front = take i list
+      back = drop i list
+    in
+      case back of
+        x :: xs ->
+          if length front < i then
+            list
+
+          else
+            append front (cons (fn x) xs)
+
+        [] ->
+          list
+
+
+{-| Insert an element at the given index. If the index is greater than the
+list length, the element is appended. Negative indices insert at the front.
+
+    insertAt 1 99 [1,2,3] == [1,99,2,3]
+    insertAt 0 99 [1,2,3] == [99,1,2,3]
+-}
+insertAt : Int -> a -> List a -> List a
+insertAt i value list =
+  let
+    idx = max 0 i
+    front = take idx list
+    back = drop idx list
+  in
+    append front (cons value back)
+
+
+{-| Swap the elements at two indices. If either index is out of bounds, the
+list is returned unchanged.
+
+    swapAt 0 2 [1,2,3] == [3,2,1]
+    swapAt 0 5 [1,2,3] == [1,2,3]
+-}
+swapAt : Int -> Int -> List a -> List a
+swapAt i j list =
+  case ( getAt i list, getAt j list ) of
+    ( Just vi, Just vj ) ->
+      list
+        |> setAt i vj
+        |> setAt j vi
+
+    _ ->
+      list
+
+
+{-| Split a list at the given index.
+
+    splitAt 2 [1,2,3,4,5] == ([1,2],[3,4,5])
+    splitAt 0 [1,2] == ([],[1,2])
+    splitAt 10 [1,2] == ([1,2],[])
+-}
+splitAt : Int -> List a -> (List a, List a)
+splitAt n list =
+  (take n list, drop n list)
+
+
+{-| Split a list at the first element where the predicate is satisfied.
+The matching element goes into the second list.
+
+    splitWhen (\x -> x >= 3) [1,2,3,4,5] == ([1,2],[3,4,5])
+    splitWhen (\x -> x > 10) [1,2,3] == ([1,2,3],[])
+-}
+splitWhen : (a -> Bool) -> List a -> (List a, List a)
+splitWhen pred list =
+  splitWhenHelp pred [] list
+
+
+splitWhenHelp : (a -> Bool) -> List a -> List a -> (List a, List a)
+splitWhenHelp pred front remaining =
+  case remaining of
+    [] ->
+      (reverse front, [])
+
+    x :: xs ->
+      if pred x then
+        (reverse front, remaining)
+
+      else
+        splitWhenHelp pred (cons x front) xs
+
+
+{-| Take elements from the front of a list while the predicate holds.
+
+    takeWhile (\x -> x < 3) [1,2,3,4] == [1,2]
+    takeWhile (\x -> x < 0) [1,2,3] == []
+    takeWhile (\_ -> True) [1,2,3] == [1,2,3]
+-}
+takeWhile : (a -> Bool) -> List a -> List a
+takeWhile pred list =
+  takeWhileHelp pred [] list
+    |> reverse
+
+
+takeWhileHelp : (a -> Bool) -> List a -> List a -> List a
+takeWhileHelp pred acc list =
+  case list of
+    [] ->
+      acc
+
+    x :: xs ->
+      if pred x then
+        takeWhileHelp pred (cons x acc) xs
+
+      else
+        acc
+
+
+{-| Drop elements from the front of a list while the predicate holds.
+
+    dropWhile (\x -> x < 3) [1,2,3,4] == [3,4]
+    dropWhile (\x -> x < 0) [1,2,3] == [1,2,3]
+    dropWhile (\_ -> True) [1,2,3] == []
+-}
+dropWhile : (a -> Bool) -> List a -> List a
+dropWhile pred list =
+  case list of
+    [] ->
+      []
+
+    x :: xs ->
+      if pred x then
+        dropWhile pred xs
+
+      else
+        list
+
+
+{-| Split a list into a pair: elements that satisfy the predicate from the
+front (takeWhile) and the remaining elements (dropWhile), in a single pass.
+
+    span (\x -> x < 3) [1,2,3,4,1,2] == ([1,2],[3,4,1,2])
+    span (\x -> x < 0) [1,2,3] == ([],[1,2,3])
+-}
+span : (a -> Bool) -> List a -> (List a, List a)
+span pred list =
+  spanHelp pred [] list
+
+
+spanHelp : (a -> Bool) -> List a -> List a -> (List a, List a)
+spanHelp pred front remaining =
+  case remaining of
+    [] ->
+      (reverse front, [])
+
+    x :: xs ->
+      if pred x then
+        spanHelp pred (cons x front) xs
+
+      else
+        (reverse front, remaining)
+
+
+{-| Split a list at the first element where the predicate is satisfied.
+Equivalent to span with a negated predicate.
+
+    break (\x -> x >= 3) [1,2,3,4,5] == ([1,2],[3,4,5])
+    break (\x -> x > 10) [1,2,3] == ([1,2,3],[])
+-}
+break : (a -> Bool) -> List a -> (List a, List a)
+break pred list =
+  span (breakHelper pred) list
+
+
+breakHelper : (a -> Bool) -> a -> Bool
+breakHelper pred x =
+  not (pred x)
+
+
+{-| Interleave two lists.
+
+    interweave [1,2,3] [4,5,6] == [1,4,2,5,3,6]
+    interweave [1,2,3] [4,5] == [1,4,2,5,3]
+    interweave [1] [4,5,6] == [1,4,5,6]
+-}
+interweave : List a -> List a -> List a
+interweave xs ys =
+  case xs of
+    [] ->
+      ys
+
+    x :: xrest ->
+      cons x (interweave ys xrest)
+
+
+{-| Transpose a list of lists (matrix transposition).
+
+    transpose [[1,2,3],[4,5,6]] == [[1,4],[2,5],[3,6]]
+    transpose [[1,2],[3,4],[5,6]] == [[1,3,5],[2,4,6]]
+    transpose [] == []
+-}
+transpose : List (List a) -> List (List a)
+transpose matrix =
+  case matrix of
+    [] ->
+      []
+
+    [] :: xss ->
+      transpose xss
+
+    (x :: xs) :: xss ->
+      let
+        heads = filterMap head xss
+        tails = filterMap tail xss
+      in
+        cons (cons x heads) (transpose (cons xs tails))
+
+
+{-| Return all subsequences (power set) of a list.
+
+    subsequences [1,2] == [[],[1],[2],[1,2]]
+    subsequences [] == [[]]
+-}
+subsequences : List a -> List (List a)
+subsequences list =
+  case list of
+    [] ->
+      [[]]
+
+    x :: xs ->
+      let
+        rest = subsequences xs
+      in
+        append rest (map (\s -> cons x s) rest)
+
+
+{-| Return all permutations of a list.
+
+    sort (permutations [1,2,3]) == [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]
+    permutations [] == [[]]
+    permutations [1] == [[1]]
+-}
+permutations : List a -> List (List a)
+permutations list =
+  case list of
+    [] ->
+      [[]]
+
+    _ ->
+      concatMap (\x -> map (\perm -> cons x perm) (permutations (removeFirst x list))) list
+
+
+removeFirst : a -> List a -> List a
+removeFirst target list =
+  case list of
+    [] ->
+      []
+
+    x :: xs ->
+      if x == target then
+        xs
+
+      else
+        cons x (removeFirst target xs)
+
+
+{-| Count the number of elements satisfying a predicate.
+
+    count (\x -> x > 2) [1,2,3,4,5] == 3
+    count (\x -> x > 10) [1,2,3] == 0
+    count (\_ -> True) [1,2,3] == 3
+-}
+count : (a -> Bool) -> List a -> Int
+count pred list =
+  foldl (countHelper pred) 0 list
+
+
+countHelper : (a -> Bool) -> a -> Int -> Int
+countHelper pred x n =
+  if pred x then n + 1 else n
+
+
+{-| Repeat a list n times.
+
+    cycle 3 [1,2] == [1,2,1,2,1,2]
+    cycle 0 [1,2] == []
+    cycle 2 [] == []
+-}
+cycle : Int -> List a -> List a
+cycle n list =
+  concat (repeat n list)
+
+
+{-| Combine two lists using a function, pairing elements by position.
+Same as map2. If one list is longer, extra elements are dropped.
+
+    lift2 (+) [1,2] [10,20] == [11,22]
+    lift2 (\a b -> (a, b)) [1,2] ["a","b"] == [(1,"a"),(2,"b")]
+-}
+lift2 : (a -> b -> c) -> List a -> List b -> List c
+lift2 =
+  map2
+
+
+{-| Apply a list of functions to corresponding values from another list.
+Pairs functions and values by position (zip-style).
+
+    andMap [1,2] [(\x -> x + 10), (\x -> x * 10)] == [11,20]
+-}
+andMap : List a -> List (a -> b) -> List b
+andMap values fns =
+  map2 andMapApply fns values
+
+
+andMapApply : (a -> b) -> a -> b
+andMapApply f x =
+  f x
+
+
+{-| Map a function over a list and reverse the result in a single pass.
+More efficient than map then reverse for large lists.
+
+    reverseMap (\x -> x * 2) [1,2,3] == [6,4,2]
+    reverseMap identity [1,2,3] == [3,2,1]
+-}
+reverseMap : (a -> b) -> List a -> List b
+reverseMap fn list =
+  foldl (reverseMapHelper fn) [] list
+
+
+reverseMapHelper : (a -> b) -> a -> List b -> List b
+reverseMapHelper fn x acc =
+  cons (fn x) acc
+
+
+{-| Find the minimum element by a derived comparable key.
+
+    minimumBy String.length ["cat","mouse","dog"] == Just "cat"
+    minimumBy identity [3,1,2] == Just 1
+    minimumBy negate [] == Nothing
+-}
+minimumBy : (a -> comparable) -> List a -> Maybe a
+minimumBy toKey list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: xs ->
+      Just (foldl (minByHelper toKey) x xs)
+
+
+minByHelper : (a -> comparable) -> a -> a -> a
+minByHelper toKey candidate best =
+  if toKey candidate < toKey best then
+    candidate
+
+  else
+    best
+
+
+{-| Find the maximum element by a derived comparable key.
+
+    maximumBy String.length ["cat","mouse","dog"] == Just "mouse"
+    maximumBy identity [3,1,2] == Just 3
+    maximumBy negate [] == Nothing
+-}
+maximumBy : (a -> comparable) -> List a -> Maybe a
+maximumBy toKey list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: xs ->
+      Just (foldl (maxByHelper toKey) x xs)
+
+
+maxByHelper : (a -> comparable) -> a -> a -> a
+maxByHelper toKey candidate best =
+  if toKey candidate > toKey best then
+    candidate
+
+  else
+    best
+
+
+{-| Find the minimum element using a custom comparator function.
+
+    minimumWith compare [3,1,2] == Just 1
+    minimumWith (\a b -> compare b a) [3,1,2] == Just 3
+    minimumWith compare [] == Nothing
+-}
+minimumWith : (a -> a -> Order) -> List a -> Maybe a
+minimumWith cmp list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: xs ->
+      Just (foldl (minWithHelper cmp) x xs)
+
+
+minWithHelper : (a -> a -> Order) -> a -> a -> a
+minWithHelper cmp candidate best =
+  case cmp candidate best of
+    LT ->
+      candidate
+
+    _ ->
+      best
+
+
+{-| Find the maximum element using a custom comparator function.
+
+    maximumWith compare [3,1,2] == Just 3
+    maximumWith (\a b -> compare b a) [3,1,2] == Just 1
+    maximumWith compare [] == Nothing
+-}
+maximumWith : (a -> a -> Order) -> List a -> Maybe a
+maximumWith cmp list =
+  case list of
+    [] ->
+      Nothing
+
+    x :: xs ->
+      Just (foldl (maxWithHelper cmp) x xs)
+
+
+maxWithHelper : (a -> a -> Order) -> a -> a -> a
+maxWithHelper cmp candidate best =
+  case cmp candidate best of
+    GT ->
+      candidate
+
+    _ ->
+      best

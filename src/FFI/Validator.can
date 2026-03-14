@@ -21,8 +21,39 @@ module FFI.Validator exposing
 
 {-| Runtime type validators for FFI boundaries.
 
-These validators check that JavaScript values match their expected Canopy types.
-The compiler generates calls to these validators for all FFI function returns.
+When JavaScript returns a value to Canopy through FFI, there is no
+compile-time proof that the value has the expected type. These validators
+perform runtime checks so that type mismatches are caught immediately at
+the boundary rather than causing mysterious failures deep inside Canopy code.
+
+The compiler generates calls to these validators automatically for all FFI
+function returns. You typically interact with this module only when writing
+custom FFI bindings or building composite validators for complex types.
+
+## Building Validators
+
+Primitive validators (`int`, `string`, etc.) can be composed with collection
+validators (`list`, `maybe`, `tuple2`, etc.) and record validators (`record`,
+`field`) to describe arbitrarily nested types:
+
+    import FFI.Validator as V
+
+    type alias User =
+        { name : String
+        , scores : List Int
+        }
+
+    userValidator : V.Validator User
+    userValidator =
+        V.record
+            |> V.field "name" .name V.string
+            |> V.field "scores" .scores (V.list V.int)
+
+## Error Paths
+
+Every validator tracks a path string that identifies where in a nested
+structure a validation failure occurred, making it straightforward to
+diagnose which part of a complex JavaScript value was wrong.
 
 # Primitives
 @docs Validator, int, float, string, bool, unit
@@ -46,7 +77,11 @@ import Result exposing (Result(..))
 import String exposing (String)
 
 
-{-| A validator is a function that checks a value and returns an error if invalid.
+{-| A validator is a function that takes a path string and a value, returning
+`Nothing` if the value is valid or `Just FFIError` if it is not. The path
+string accumulates as validators are composed, producing error messages that
+pinpoint the exact location of a type mismatch in nested structures (e.g.,
+`"user.addresses[2].zip"`).
 -}
 type alias Validator a =
     String -> a -> Maybe FFIError
@@ -129,6 +164,9 @@ unit path value =
 
 {-| Validate a list where each element passes the given validator.
 
+Each element is checked in order, and the path includes the index so you
+can identify exactly which element failed.
+
     list int "" [1, 2, 3] == Nothing
     list int "" [1, "two", 3] == Just (TypeMismatch { ..., path = "[1]" })
 
@@ -157,7 +195,10 @@ validateList validator basePath index items =
                     validateList validator basePath (index + 1) rest
 
 
-{-| Validate a Maybe value.
+{-| Validate a `Maybe` value.
+
+`Nothing` always passes validation (there is no inner value to check).
+`Just` values are validated with the given inner validator.
 
     maybe int "" (Just 42) == Nothing
     maybe int "" Nothing == Nothing
@@ -174,7 +215,11 @@ maybe valueValidator path maybeValue =
             valueValidator (path ++ ".value") value
 
 
-{-| Validate a Result value.
+{-| Validate a `Result` value.
+
+Both the error and success branches are validated with their respective
+validators. The path is extended with `.ok` or `.err` to indicate which
+branch was checked.
 
     result string int "" (Ok 42) == Nothing
     result string int "" (Err "oops") == Nothing
@@ -191,7 +236,9 @@ result errValidator okValidator path resultValue =
             errValidator (path ++ ".err") err
 
 
-{-| Validate a 2-tuple.
+{-| Validate a 2-tuple by checking each element with its own validator.
+
+The path is extended with `._0` and `._1` to identify which position failed.
 
     tuple2 int string "" (42, "hello") == Nothing
     tuple2 int string "" ("nope", "hello") == Just (TypeMismatch { ..., path = "._0" })
@@ -207,9 +254,13 @@ tuple2 validatorA validatorB path (a, b) =
             validatorB (path ++ "._1") b
 
 
-{-| Validate a 3-tuple.
+{-| Validate a 3-tuple by checking each element with its own validator.
+
+The path is extended with `._0`, `._1`, and `._2` to identify which
+position failed.
 
     tuple3 int string bool "" (42, "hi", True) == Nothing
+    tuple3 int string bool "" (42, 99, True) == Just (TypeMismatch { ..., path = "._1" })
 
 -}
 tuple3 : Validator a -> Validator b -> Validator c -> Validator (a, b, c)
@@ -229,6 +280,10 @@ tuple3 validatorA validatorB validatorC path (a, b, c) =
 
 {-| Start building a record validator.
 
+`record` on its own accepts any value. Use it as the starting point of a
+pipeline with `field` to add per-field checks. Each `field` call validates
+one record field and short-circuits on the first error.
+
     type alias Person = { name : String, age : Int }
 
     personValidator : Validator Person
@@ -243,9 +298,14 @@ record path value =
     Nothing
 
 
-{-| Add a field validator to a record validator.
+{-| Add a field validator to a record validator pipeline.
 
-See `record` for usage example.
+Takes the field name (for error paths), a getter function to extract the
+field from the record, the field's validator, and the accumulated record
+validator so far. If the accumulated validator has already found an error,
+the field validator is skipped.
+
+See `record` for a complete usage example.
 
 -}
 field : String -> (record -> a) -> Validator a -> Validator record -> Validator record
@@ -258,15 +318,18 @@ field fieldName getter fieldValidator recordValidator path value =
             fieldValidator (path ++ "." ++ fieldName) (getter value)
 
 
-{-| Create a custom validator from a predicate.
+{-| Create a custom validator from a predicate and a description.
+
+When the predicate returns `False`, a `ValidationFailed` error is produced
+with the description in its message. Use this for domain-specific constraints
+that go beyond basic type checking (e.g., range limits, format requirements).
 
     positive : Validator Int
-    positive path value =
-        custom
-            (\n -> n > 0)
-            "positive integer"
-            path
-            value
+    positive =
+        custom (\n -> n > 0) "positive integer"
+
+    positive "" 5 == Nothing
+    positive "" -1 == Just (ValidationFailed { message = "Expected positive integer", path = "" })
 
 -}
 custom : (a -> Bool) -> String -> Validator a
@@ -277,13 +340,19 @@ custom predicate expectedDesc path value =
         Just (ValidationFailed { message = "Expected " ++ expectedDesc, path = path })
 
 
-{-| Accept any of the given validators.
+{-| Accept a value if any of the given validators passes.
+
+Validators are tried in order. The first one that returns `Nothing` (success)
+wins. If all validators fail, the error from the last attempt is returned.
+If the list is empty, validation always fails.
 
     stringOrInt : Validator a
     stringOrInt = oneOf [ string, int ]
 
-Note: Due to Canopy's type system, this is primarily useful when combined
-with custom unmarshalling.
+**Note:** Due to Canopy's type system, all validators in the list must have
+the same type. This is primarily useful when combined with custom
+unmarshalling or when validating values that could legitimately have
+different internal representations of the same Canopy type.
 
 -}
 oneOf : List (Validator a) -> Validator a
@@ -344,7 +413,13 @@ permissive validator path value =
 
 {-| Run a validator at a specific path prefix.
 
-    atPath "user" personValidator value
+This prepends a segment to the error path, which is useful when you want
+to nest a validator inside a larger structure without using `record`/`field`.
+If the base path is empty, only the prefix is used; otherwise the prefix is
+appended with a `.` separator.
+
+    atPath "user" personValidator "" someValue
+    -- errors will report path "user.name", "user.age", etc.
 
 -}
 atPath : String -> Validator a -> Validator a

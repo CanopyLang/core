@@ -59,8 +59,7 @@ tests =
                 , test "toString String single quote" <| \() -> Expect.equal "\"not 'escaped'\"" (toString "not 'escaped'")
                 , test "toString String double quote" <| \() -> Expect.equal "\"are \\\"escaped\\\"\"" (toString "are \"escaped\"")
                 , test "toString record" <| \() -> Expect.equal "{ field = [0] }" (toString { field = [ 0 ] })
-                  -- TODO
-                  --, test "toString record, special case" <| \() -> Expect.equal "{ ctor = [0] }" (toString { ctor = [ 0 ] })
+                , test "toString record, special case" <| \() -> Expect.equal "{ ctor = [0] }" (toString { ctor = [ 0 ] })
                 ]
 
         trigTests =
@@ -224,6 +223,48 @@ tests =
                 , test "abs 0" <| \() -> Expect.equal 0 (abs 0)
                 , test "abs minInt" <| \() -> Expect.greaterThan 0 (abs -1000000)
                 , test "never type exists" <| \() -> Expect.pass
+                , test "apL direct call" <|
+                    \() ->
+                        let
+                            applyLeft = (<|)
+                        in
+                        Expect.equal 42 (applyLeft Basics.identity 42)
+                , test "apR direct call" <|
+                    \() ->
+                        let
+                            applyRight = (|>)
+                        in
+                        Expect.equal 42 (applyRight 42 Basics.identity)
+                , test "logBase e" <| \() -> Expect.lessThan 0.01 (abs (1 - logBase e e))
+                , test "degrees 360" <| \() -> Expect.lessThan 0.01 (abs (2 * pi - degrees 360))
+                , test "turns 1" <| \() -> Expect.lessThan 0.01 (abs (2 * pi - turns 1))
+                , test "fromPolar round trip" <|
+                    \() ->
+                        let
+                            ( x, y ) = fromPolar ( 5, 0.9272952180016122 )
+                        in
+                        Expect.equal True (abs (x - 3) < 0.01 && abs (y - 4) < 0.01)
+                , test "toPolar round trip" <|
+                    \() ->
+                        let
+                            ( r, theta ) = toPolar ( 3, 4 )
+                        in
+                        Expect.equal True (abs (r - 5) < 0.01 && abs (theta - 0.9272952180016122) < 0.01)
+                , test "negate float" <| \() -> Expect.equal -3.5 (negate 3.5)
+                , test "negate negative float" <| \() -> Expect.equal 2.7 (negate -2.7)
+                , test "composeL direct" <| \() -> Expect.equal 7 (((\x -> x + 1) << (\x -> x * 2)) 3)
+                , test "composeR direct" <| \() -> Expect.equal 8 (((\x -> x + 1) >> (\x -> x * 2)) 3)
+                , test "radians identity" <| \() -> Expect.equal 1.5 (Basics.radians 1.5)
+                , test "Order LT constructor" <| \() -> Expect.equal LT (compare 1 2)
+                , test "Order EQ constructor" <| \() -> Expect.equal EQ (compare 1 1)
+                , test "Order GT constructor" <| \() -> Expect.equal GT (compare 2 1)
+                , test "min returns second when first is greater" <| \() -> Expect.equal 3 (min 5 3)
+                , test "max returns second when first is less" <| \() -> Expect.equal 7 (max 3 7)
+                , test "abs negative int" <| \() -> Expect.equal 42 (abs -42)
+                , test "abs positive int" <| \() -> Expect.equal 42 (abs 42)
+                , test "clamp within range" <| \() -> Expect.equal 15 (clamp 10 20 15)
+                , test "clamp below range" <| \() -> Expect.equal 10 (clamp 10 20 5)
+                , test "clamp above range" <| \() -> Expect.equal 20 (clamp 10 20 25)
                 ]
     in
         describe "Basics"

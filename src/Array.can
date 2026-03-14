@@ -19,6 +19,15 @@ module Array
         , indexedMap
         , append
         , slice
+        , removeAt
+        , insertAt
+        , update
+        , mapToList
+        , indexedMapToList
+        , member
+        , reverse
+        , intersperse
+        , apply
         )
 
 {-| Fast immutable arrays. The elements in an array must have the same type.
@@ -30,16 +39,16 @@ module Array
 @docs empty, initialize, repeat, fromList
 
 # Query
-@docs isEmpty, length, get
+@docs isEmpty, length, get, member
 
 # Manipulate
-@docs set, push, append, slice
+@docs set, push, append, slice, removeAt, insertAt, update, reverse, intersperse
 
 # Lists
-@docs toList, toIndexedList
+@docs toList, toIndexedList, mapToList, indexedMapToList
 
 # Transform
-@docs map, indexedMap, foldl, foldr, filter
+@docs map, indexedMap, foldl, foldr, filter, apply
 -}
 
 
@@ -552,10 +561,7 @@ indexedMap : (Int -> a -> b) -> Array a -> Array b
 indexedMap func (Array_elm_builtin len _ tree tail) =
     let
         initialBuilder =
-            { tail = JsArray.indexedMap func (tailIndex len) tail
-            , nodeList = []
-            , nodeListSize = 0
-            }
+            Builder (JsArray.indexedMap func (tailIndex len) tail) [] 0
     in
         builderToArray True (JsArray.foldl (indexedMapHelper func) initialBuilder tree)
 
@@ -914,16 +920,6 @@ type alias Builder a =
     }
 
 
-{-| The empty builder.
--}
-emptyBuilder : Builder a
-emptyBuilder =
-    { tail = JsArray.empty
-    , nodeList = []
-    , nodeListSize = 0
-    }
-
-
 {-| Converts an array to a builder.
 -}
 builderFromArray : Array a -> Builder a
@@ -1023,3 +1019,165 @@ compressNodes nodes acc =
 
             _ ->
                 compressNodes remainingNodes newAcc
+
+
+{-| Remove the element at the given index. If the index is out of range,
+the array is returned unchanged.
+
+    removeAt 1 (fromList [1,2,3]) == fromList [1,3]
+    removeAt 5 (fromList [1,2,3]) == fromList [1,2,3]
+    removeAt -1 (fromList [1,2,3]) == fromList [1,2,3]
+-}
+removeAt : Int -> Array a -> Array a
+removeAt index array =
+    let
+        len =
+            length array
+    in
+    if index < 0 || index >= len then
+        array
+    else
+        append (slice 0 index array) (slice (index + 1) len array)
+
+
+{-| Insert an element at the given index, shifting subsequent elements to the
+right. If the index is out of range, the element is inserted at the nearest
+valid position (beginning or end).
+
+    insertAt 1 99 (fromList [1,2,3]) == fromList [1,99,2,3]
+    insertAt 0 99 (fromList [1,2,3]) == fromList [99,1,2,3]
+    insertAt 3 99 (fromList [1,2,3]) == fromList [1,2,3,99]
+-}
+insertAt : Int -> a -> Array a -> Array a
+insertAt index value array =
+    let
+        len =
+            length array
+
+        clampedIndex =
+            if index < 0 then
+                0
+            else if index > len then
+                len
+            else
+                index
+    in
+    append (push value (slice 0 clampedIndex array)) (slice clampedIndex len array)
+
+
+{-| Update the element at a given index using a function. If the index is out
+of range, the array is returned unchanged.
+
+    update 1 ((*) 10) (fromList [1,2,3]) == fromList [1,20,3]
+    update 5 ((*) 10) (fromList [1,2,3]) == fromList [1,2,3]
+-}
+update : Int -> (a -> a) -> Array a -> Array a
+update index fn array =
+    case get index array of
+        Nothing ->
+            array
+
+        Just value ->
+            set index (fn value) array
+
+
+{-| Apply a function to every element of an array and collect the results
+into a `List`. This avoids an intermediate array allocation compared to
+using `map` followed by `toList`.
+
+    mapToList String.fromInt (fromList [1,2,3]) == ["1","2","3"]
+-}
+mapToList : (a -> b) -> Array a -> List b
+mapToList fn array =
+    foldr (mapToListHelper fn) [] array
+
+
+mapToListHelper : (a -> b) -> a -> List b -> List b
+mapToListHelper fn x acc =
+    fn x :: acc
+
+
+{-| Apply a function to every element of an array with its index and collect
+the results into a `List`.
+
+    indexedMapToList (\i x -> ( i, x )) (fromList ["a","b"]) == [(0,"a"),(1,"b")]
+-}
+indexedMapToList : (Int -> a -> b) -> Array a -> List b
+indexedMapToList fn array =
+    List.map (indexedMapToListHelper fn) (toIndexedList array)
+
+
+indexedMapToListHelper : (Int -> a -> b) -> ( Int, a ) -> b
+indexedMapToListHelper fn ( i, x ) =
+    fn i x
+
+
+{-| Determine if a value is present in the array.
+
+    member 2 (fromList [1,2,3]) == True
+    member 9 (fromList [1,2,3]) == False
+    member 1 empty == False
+-}
+member : a -> Array a -> Bool
+member target array =
+    foldl (memberHelper target) False array
+
+
+memberHelper : a -> a -> Bool -> Bool
+memberHelper target x acc =
+    acc || x == target
+
+
+{-| Reverse an array.
+
+    reverse (fromList [1,2,3]) == fromList [3,2,1]
+    reverse empty == empty
+-}
+reverse : Array a -> Array a
+reverse array =
+    fromList (List.reverse (toList array))
+
+
+{-| Place a separator value between each element of an array.
+
+    intersperse 0 (fromList [1,2,3]) == fromList [1,0,2,0,3]
+    intersperse 0 (fromList [1]) == fromList [1]
+    intersperse 0 empty == empty
+-}
+intersperse : a -> Array a -> Array a
+intersperse sep array =
+    if length array <= 1 then
+        array
+    else
+        fromList (intersperseHelper sep (toList array))
+
+
+intersperseHelper : a -> List a -> List a
+intersperseHelper sep list =
+    case list of
+        [] ->
+            []
+
+        x :: [] ->
+            [ x ]
+
+        x :: rest ->
+            x :: sep :: intersperseHelper sep rest
+
+
+{-| Apply an array of functions to an array of values. Each function is
+applied to every value, collecting all results. This implements the
+applicative functor pattern for arrays.
+
+    apply (fromList [(*) 2, (*) 3]) (fromList [1,2]) == fromList [2,4,3,6]
+    apply empty (fromList [1,2]) == empty
+    apply (fromList [identity]) (fromList [1,2,3]) == fromList [1,2,3]
+-}
+apply : Array (a -> b) -> Array a -> Array b
+apply fns vals =
+    foldl (applyHelper vals) empty fns
+
+
+applyHelper : Array a -> (a -> b) -> Array b -> Array b
+applyHelper vals f acc =
+    append acc (map f vals)

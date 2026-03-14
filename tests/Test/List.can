@@ -42,6 +42,669 @@ tests =
                 Expect.equal [15, 20]
                     (List.map5 (\a b c d e -> a + b + c + d + e) [1, 2] [2, 3] [3, 4] [4, 5] [5, 6])
             ]
+        , describe "Extras"
+            [ describe "unique"
+                [ test "removes duplicates" <| \() ->
+                    Expect.equal [1, 2, 3] (List.unique [1, 2, 1, 3, 2])
+                , test "empty list" <| \() ->
+                    Expect.equal [] (List.unique [])
+                , test "no duplicates" <| \() ->
+                    Expect.equal [1, 2, 3] (List.unique [1, 2, 3])
+                , test "all same" <| \() ->
+                    Expect.equal [1] (List.unique [1, 1, 1])
+                ]
+            , describe "uniqueBy"
+                [ test "by string length" <| \() ->
+                    Expect.equal ["mouse", "cat", "bear"] (List.uniqueBy String.length ["mouse", "cat", "dog", "bear"])
+                , test "by identity" <| \() ->
+                    Expect.equal [1, 2] (List.uniqueBy identity [1, 2, 1])
+                , test "empty list" <| \() ->
+                    Expect.equal [] (List.uniqueBy identity [])
+                ]
+            , describe "find"
+                [ test "finds match" <| \() ->
+                    Expect.equal (Just 4) (List.find (\x -> x > 3) [1, 2, 3, 4, 5])
+                , test "no match" <| \() ->
+                    Expect.equal Nothing (List.find (\x -> x > 10) [1, 2, 3])
+                , test "empty list" <| \() ->
+                    Expect.equal Nothing (List.find (\_ -> True) [])
+                , test "first match" <| \() ->
+                    Expect.equal (Just 2) (List.find (\x -> modBy 2 x == 0) [1, 2, 4, 6])
+                ]
+            , describe "findIndex"
+                [ test "finds index" <| \() ->
+                    Expect.equal (Just 3) (List.findIndex (\x -> x > 3) [1, 2, 3, 4, 5])
+                , test "no match" <| \() ->
+                    Expect.equal Nothing (List.findIndex (\x -> x > 10) [1, 2, 3])
+                , test "first element" <| \() ->
+                    Expect.equal (Just 0) (List.findIndex (\x -> x == 1) [1, 2, 3])
+                ]
+            , describe "elemIndex"
+                [ test "found" <| \() ->
+                    Expect.equal (Just 2) (List.elemIndex 3 [1, 2, 3, 4])
+                , test "not found" <| \() ->
+                    Expect.equal Nothing (List.elemIndex 5 [1, 2, 3, 4])
+                , test "first occurrence" <| \() ->
+                    Expect.equal (Just 0) (List.elemIndex 1 [1, 2, 1])
+                ]
+            , describe "groupWhile"
+                [ test "equal elements" <| \() ->
+                    Expect.equal [[1, 1], [2, 2, 2], [3]] (List.groupWhile (\a b -> a == b) [1, 1, 2, 2, 2, 3])
+                , test "consecutive" <| \() ->
+                    Expect.equal [[1, 2, 3], [5, 6], [8]] (List.groupWhile (\a b -> b - a <= 1) [1, 2, 3, 5, 6, 8])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.groupWhile (\a b -> a == b) [])
+                , test "singleton" <| \() ->
+                    Expect.equal [[1]] (List.groupWhile (\a b -> a == b) [1])
+                ]
+            , describe "zip"
+                [ test "same length" <| \() ->
+                    Expect.equal [(1, "a"), (2, "b")] (List.zip [1, 2] ["a", "b"])
+                , test "different lengths" <| \() ->
+                    Expect.equal [(1, "a")] (List.zip [1, 2] ["a"])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.zip [] [1, 2])
+                ]
+            , describe "zip3"
+                [ test "same length" <| \() ->
+                    Expect.equal [(1, "a", True), (2, "b", False)]
+                        (List.zip3 [1, 2] ["a", "b"] [True, False])
+                , test "different lengths" <| \() ->
+                    Expect.equal [(1, "a", True)]
+                        (List.zip3 [1, 2] ["a"] [True, False])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.zip3 [] ["a"] [True])
+                ]
+            , describe "unzip3"
+                [ test "unzip triples" <| \() ->
+                    Expect.equal ([1, 2], ["a", "b"], [True, False])
+                        (List.unzip3 [(1, "a", True), (2, "b", False)])
+                , test "empty" <| \() ->
+                    Expect.equal ([], [], []) (List.unzip3 [])
+                , test "singleton" <| \() ->
+                    Expect.equal ([1], ["x"], [True]) (List.unzip3 [(1, "x", True)])
+                ]
+            , describe "scanl"
+                [ test "running sum" <| \() ->
+                    Expect.equal [0, 1, 3, 6] (List.scanl (+) 0 [1, 2, 3])
+                , test "empty list" <| \() ->
+                    Expect.equal [0] (List.scanl (+) 0 [])
+                , test "cons" <| \() ->
+                    Expect.equal [[], [1], [2, 1], [3, 2, 1]]
+                        (List.scanl (::) [] [1, 2, 3])
+                ]
+            , describe "scanr"
+                [ test "running sum from right" <| \() ->
+                    Expect.equal [6, 5, 3, 0] (List.scanr (+) 0 [1, 2, 3])
+                , test "empty list" <| \() ->
+                    Expect.equal [0] (List.scanr (+) 0 [])
+                , test "subtraction" <| \() ->
+                    Expect.equal [2, -1, 3, 0] (List.scanr (-) 0 [1, 2, 3])
+                ]
+            , describe "iterate"
+                [ test "doubling" <| \() ->
+                    Expect.equal [1, 2, 4, 8, 16] (List.iterate 5 (\x -> x * 2) 1)
+                , test "zero iterations" <| \() ->
+                    Expect.equal [] (List.iterate 0 (\x -> x + 1) 0)
+                , test "one iteration" <| \() ->
+                    Expect.equal [42] (List.iterate 1 (\x -> x + 1) 42)
+                ]
+            , describe "init"
+                [ test "normal list" <| \() ->
+                    Expect.equal (Just [1, 2]) (List.init [1, 2, 3])
+                , test "singleton" <| \() ->
+                    Expect.equal (Just []) (List.init [1])
+                , test "empty" <| \() ->
+                    Expect.equal Nothing (List.init [])
+                ]
+            , describe "last"
+                [ test "normal list" <| \() ->
+                    Expect.equal (Just 3) (List.last [1, 2, 3])
+                , test "singleton" <| \() ->
+                    Expect.equal (Just 1) (List.last [1])
+                , test "empty" <| \() ->
+                    Expect.equal Nothing (List.last [])
+                ]
+            , describe "getAt"
+                [ test "valid index" <| \() ->
+                    Expect.equal (Just 2) (List.getAt 1 [1, 2, 3])
+                , test "out of bounds" <| \() ->
+                    Expect.equal Nothing (List.getAt 5 [1, 2, 3])
+                , test "negative index" <| \() ->
+                    Expect.equal Nothing (List.getAt -1 [1, 2, 3])
+                , test "first element" <| \() ->
+                    Expect.equal (Just 1) (List.getAt 0 [1, 2, 3])
+                ]
+            , describe "setAt"
+                [ test "valid index" <| \() ->
+                    Expect.equal [1, 99, 3] (List.setAt 1 99 [1, 2, 3])
+                , test "out of bounds" <| \() ->
+                    Expect.equal [1, 2, 3] (List.setAt 5 99 [1, 2, 3])
+                , test "first element" <| \() ->
+                    Expect.equal [99, 2, 3] (List.setAt 0 99 [1, 2, 3])
+                ]
+            , describe "removeAt"
+                [ test "valid index" <| \() ->
+                    Expect.equal [1, 3] (List.removeAt 1 [1, 2, 3])
+                , test "out of bounds" <| \() ->
+                    Expect.equal [1, 2, 3] (List.removeAt 5 [1, 2, 3])
+                , test "first element" <| \() ->
+                    Expect.equal [2, 3] (List.removeAt 0 [1, 2, 3])
+                , test "negative" <| \() ->
+                    Expect.equal [1, 2, 3] (List.removeAt -1 [1, 2, 3])
+                ]
+            , describe "updateAt"
+                [ test "valid index" <| \() ->
+                    Expect.equal [1, 20, 3] (List.updateAt 1 (\x -> x * 10) [1, 2, 3])
+                , test "out of bounds" <| \() ->
+                    Expect.equal [1, 2, 3] (List.updateAt 5 (\x -> x * 10) [1, 2, 3])
+                , test "first element" <| \() ->
+                    Expect.equal [10, 2, 3] (List.updateAt 0 (\x -> x * 10) [1, 2, 3])
+                ]
+            , describe "insertAt"
+                [ test "middle" <| \() ->
+                    Expect.equal [1, 99, 2, 3] (List.insertAt 1 99 [1, 2, 3])
+                , test "front" <| \() ->
+                    Expect.equal [99, 1, 2, 3] (List.insertAt 0 99 [1, 2, 3])
+                , test "end" <| \() ->
+                    Expect.equal [1, 2, 3, 99] (List.insertAt 3 99 [1, 2, 3])
+                , test "beyond end" <| \() ->
+                    Expect.equal [1, 2, 3, 99] (List.insertAt 10 99 [1, 2, 3])
+                ]
+            , describe "swapAt"
+                [ test "swap first and last" <| \() ->
+                    Expect.equal [3, 2, 1] (List.swapAt 0 2 [1, 2, 3])
+                , test "out of bounds" <| \() ->
+                    Expect.equal [1, 2, 3] (List.swapAt 0 5 [1, 2, 3])
+                , test "same index" <| \() ->
+                    Expect.equal [1, 2, 3] (List.swapAt 1 1 [1, 2, 3])
+                ]
+            , describe "splitAt"
+                [ test "middle" <| \() ->
+                    Expect.equal ([1, 2], [3, 4, 5]) (List.splitAt 2 [1, 2, 3, 4, 5])
+                , test "zero" <| \() ->
+                    Expect.equal ([], [1, 2]) (List.splitAt 0 [1, 2])
+                , test "beyond end" <| \() ->
+                    Expect.equal ([1, 2], []) (List.splitAt 10 [1, 2])
+                ]
+            , describe "splitWhen"
+                [ test "found" <| \() ->
+                    Expect.equal ([1, 2], [3, 4, 5])
+                        (List.splitWhen (\x -> x >= 3) [1, 2, 3, 4, 5])
+                , test "not found" <| \() ->
+                    Expect.equal ([1, 2, 3], [])
+                        (List.splitWhen (\x -> x > 10) [1, 2, 3])
+                , test "first element" <| \() ->
+                    Expect.equal ([], [1, 2, 3])
+                        (List.splitWhen (\x -> x == 1) [1, 2, 3])
+                ]
+            , describe "takeWhile"
+                [ test "some" <| \() ->
+                    Expect.equal [1, 2] (List.takeWhile (\x -> x < 3) [1, 2, 3, 4])
+                , test "none" <| \() ->
+                    Expect.equal [] (List.takeWhile (\x -> x < 0) [1, 2, 3])
+                , test "all" <| \() ->
+                    Expect.equal [1, 2, 3] (List.takeWhile (\_ -> True) [1, 2, 3])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.takeWhile (\_ -> True) [])
+                ]
+            , describe "dropWhile"
+                [ test "some" <| \() ->
+                    Expect.equal [3, 4] (List.dropWhile (\x -> x < 3) [1, 2, 3, 4])
+                , test "none" <| \() ->
+                    Expect.equal [1, 2, 3] (List.dropWhile (\x -> x < 0) [1, 2, 3])
+                , test "all" <| \() ->
+                    Expect.equal [] (List.dropWhile (\_ -> True) [1, 2, 3])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.dropWhile (\_ -> True) [])
+                ]
+            , describe "span"
+                [ test "split in middle" <| \() ->
+                    Expect.equal ([1, 2], [3, 4, 1, 2])
+                        (List.span (\x -> x < 3) [1, 2, 3, 4, 1, 2])
+                , test "all pass" <| \() ->
+                    Expect.equal ([1, 2, 3], [])
+                        (List.span (\_ -> True) [1, 2, 3])
+                , test "none pass" <| \() ->
+                    Expect.equal ([], [1, 2, 3])
+                        (List.span (\_ -> False) [1, 2, 3])
+                ]
+            , describe "break"
+                [ test "break at 3" <| \() ->
+                    Expect.equal ([1, 2], [3, 4, 5])
+                        (List.break (\x -> x >= 3) [1, 2, 3, 4, 5])
+                , test "no break" <| \() ->
+                    Expect.equal ([1, 2, 3], [])
+                        (List.break (\x -> x > 10) [1, 2, 3])
+                , test "break at first" <| \() ->
+                    Expect.equal ([], [1, 2, 3])
+                        (List.break (\x -> x == 1) [1, 2, 3])
+                ]
+            , describe "interweave"
+                [ test "same length" <| \() ->
+                    Expect.equal [1, 4, 2, 5, 3, 6] (List.interweave [1, 2, 3] [4, 5, 6])
+                , test "first shorter" <| \() ->
+                    Expect.equal [1, 4, 5, 6] (List.interweave [1] [4, 5, 6])
+                , test "second shorter" <| \() ->
+                    Expect.equal [1, 4, 2, 5, 3] (List.interweave [1, 2, 3] [4, 5])
+                , test "empty first" <| \() ->
+                    Expect.equal [1, 2] (List.interweave [] [1, 2])
+                ]
+            , describe "transpose"
+                [ test "2x3" <| \() ->
+                    Expect.equal [[1, 4], [2, 5], [3, 6]]
+                        (List.transpose [[1, 2, 3], [4, 5, 6]])
+                , test "3x2" <| \() ->
+                    Expect.equal [[1, 3, 5], [2, 4, 6]]
+                        (List.transpose [[1, 2], [3, 4], [5, 6]])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.transpose [])
+                ]
+            , describe "subsequences"
+                [ test "pair" <| \() ->
+                    Expect.equal [[], [2], [1], [1, 2]] (List.subsequences [1, 2])
+                , test "empty" <| \() ->
+                    Expect.equal [[]] (List.subsequences [])
+                , test "singleton" <| \() ->
+                    Expect.equal [[], [1]] (List.subsequences [1])
+                , test "count" <| \() ->
+                    Expect.equal 8 (List.length (List.subsequences [1, 2, 3]))
+                ]
+            , describe "permutations"
+                [ test "three elements" <| \() ->
+                    Expect.equal [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+                        (List.sort (List.permutations [1, 2, 3]))
+                , test "empty" <| \() ->
+                    Expect.equal [[]] (List.permutations [])
+                , test "singleton" <| \() ->
+                    Expect.equal [[1]] (List.permutations [1])
+                , test "count" <| \() ->
+                    Expect.equal 24 (List.length (List.permutations [1, 2, 3, 4]))
+                ]
+            , describe "count"
+                [ test "some match" <| \() ->
+                    Expect.equal 3 (List.count (\x -> x > 2) [1, 2, 3, 4, 5])
+                , test "none match" <| \() ->
+                    Expect.equal 0 (List.count (\x -> x > 10) [1, 2, 3])
+                , test "all match" <| \() ->
+                    Expect.equal 3 (List.count (\_ -> True) [1, 2, 3])
+                , test "empty" <| \() ->
+                    Expect.equal 0 (List.count (\_ -> True) [])
+                ]
+            , describe "cycle"
+                [ test "repeat 3 times" <| \() ->
+                    Expect.equal [1, 2, 1, 2, 1, 2] (List.cycle 3 [1, 2])
+                , test "zero times" <| \() ->
+                    Expect.equal [] (List.cycle 0 [1, 2])
+                , test "empty list" <| \() ->
+                    Expect.equal [] (List.cycle 3 [])
+                ]
+            , describe "lift2"
+                [ test "addition" <| \() ->
+                    Expect.equal [11, 22] (List.lift2 (+) [1, 2] [10, 20])
+                , test "pairs" <| \() ->
+                    Expect.equal [(1, "a"), (2, "b")]
+                        (List.lift2 Tuple.pair [1, 2] ["a", "b"])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.lift2 (+) [] [1, 2])
+                ]
+            , describe "andMap"
+                [ test "apply functions" <| \() ->
+                    Expect.equal [11, 20]
+                        (List.andMap [1, 2] [(\x -> x + 10), (\x -> x * 10)])
+                , test "empty values" <| \() ->
+                    Expect.equal [] (List.andMap [] [(\x -> x + 1)])
+                , test "empty functions" <| \() ->
+                    Expect.equal [] (List.andMap [1, 2] [])
+                ]
+            , describe "reverseMap"
+                [ test "double and reverse" <| \() ->
+                    Expect.equal [6, 4, 2] (List.reverseMap (\x -> x * 2) [1, 2, 3])
+                , test "identity is reverse" <| \() ->
+                    Expect.equal [3, 2, 1] (List.reverseMap identity [1, 2, 3])
+                , test "empty" <| \() ->
+                    Expect.equal [] (List.reverseMap identity [])
+                ]
+            , describe "minimumBy"
+                [ test "by string length" <| \() ->
+                    Expect.equal (Just "cat")
+                        (List.minimumBy String.length ["cat", "mouse", "dog"])
+                , test "empty" <| \() ->
+                    Expect.equal Nothing (List.minimumBy identity [])
+                , test "singleton" <| \() ->
+                    Expect.equal (Just 5) (List.minimumBy identity [5])
+                , test "by negation" <| \() ->
+                    Expect.equal (Just 3) (List.minimumBy negate [1, 2, 3])
+                ]
+            , describe "maximumBy"
+                [ test "by string length" <| \() ->
+                    Expect.equal (Just "mouse")
+                        (List.maximumBy String.length ["cat", "mouse", "dog"])
+                , test "empty" <| \() ->
+                    Expect.equal Nothing (List.maximumBy identity [])
+                , test "singleton" <| \() ->
+                    Expect.equal (Just 5) (List.maximumBy identity [5])
+                , test "by negation" <| \() ->
+                    Expect.equal (Just 1) (List.maximumBy negate [1, 2, 3])
+                ]
+            , describe "minimumWith"
+                [ test "natural order" <| \() ->
+                    Expect.equal (Just 1) (List.minimumWith compare [3, 1, 2])
+                , test "reversed order" <| \() ->
+                    Expect.equal (Just 3) (List.minimumWith (\a b -> compare b a) [3, 1, 2])
+                , test "empty" <| \() ->
+                    Expect.equal Nothing (List.minimumWith compare [])
+                ]
+            , describe "maximumWith"
+                [ test "natural order" <| \() ->
+                    Expect.equal (Just 3) (List.maximumWith compare [3, 1, 2])
+                , test "reversed order" <| \() ->
+                    Expect.equal (Just 1) (List.maximumWith (\a b -> compare b a) [3, 1, 2])
+                , test "empty" <| \() ->
+                    Expect.equal Nothing (List.maximumWith compare [])
+                ]
+            , describe "negative index edge cases"
+                [ test "setAt negative" <| \() ->
+                    Expect.equal [1, 2, 3] (List.setAt -1 99 [1, 2, 3])
+                , test "updateAt negative" <| \() ->
+                    Expect.equal [1, 2, 3] (List.updateAt -1 ((*) 10) [1, 2, 3])
+                , test "insertAt negative" <| \() ->
+                    Expect.equal [99, 1, 2, 3] (List.insertAt -1 99 [1, 2, 3])
+                ]
+            , describe "zip direct calls"
+                [ test "zip identity" <| \() ->
+                    Expect.equal [(1, 'a'), (2, 'b')] (List.zip [1, 2] ['a', 'b'])
+                , test "zip3 identity" <| \() ->
+                    Expect.equal [(1, "a", True)] (List.zip3 [1] ["a"] [True])
+                ]
+            , describe "elemIndex direct"
+                [ test "finds element" <| \() ->
+                    Expect.equal (Just 1) (List.elemIndex 'b' ['a', 'b', 'c'])
+                , test "not found" <| \() ->
+                    Expect.equal Nothing (List.elemIndex 'z' ['a', 'b', 'c'])
+                ]
+            , describe "break direct"
+                [ test "break at match" <| \() ->
+                    Expect.equal ([1], [2, 3]) (List.break (\x -> x > 1) [1, 2, 3])
+                , test "break no match" <| \() ->
+                    Expect.equal ([1, 2, 3], []) (List.break (\x -> x > 10) [1, 2, 3])
+                , test "break empty" <| \() ->
+                    Expect.equal ([], []) (List.break (\_ -> True) [])
+                ]
+            , describe "andMap direct"
+                [ test "applies to values" <| \() ->
+                    Expect.equal [2, 6] (List.andMap [1, 2] [(\x -> x * 2), (\x -> x * 3)])
+                ]
+            , describe "transpose edge case"
+                [ test "ragged rows" <| \() ->
+                    Expect.equal [[1, 3], [2]] (List.transpose [[1, 2], [3]])
+                , test "empty inner list" <| \() ->
+                    Expect.equal [[1], [2]] (List.transpose [[], [1, 2]])
+                , test "all empty inner lists" <| \() ->
+                    Expect.equal [] (List.transpose [[], [], []])
+                , test "single row" <| \() ->
+                    Expect.equal [[1], [2], [3]] (List.transpose [[1, 2, 3]])
+                ]
+            , describe "large list operations"
+                [ test "take from >4000 element list triggers takeTailRec" <|
+                    \() ->
+                        let
+                            bigList = List.range 1 5000
+                        in
+                        Expect.equal (List.range 1 4500) (List.take 4500 bigList)
+                , test "take all from >4000 element list" <|
+                    \() ->
+                        let
+                            bigList = List.range 1 5000
+                        in
+                        Expect.equal 5000 (List.length (List.take 5000 bigList))
+                , test "take 4004 from 5000 element list exercises takeTailRec" <|
+                    \() ->
+                        let
+                            bigList = List.range 1 5000
+                            taken = List.take 4004 bigList
+                        in
+                        Expect.equal (Just 4004) (List.last taken)
+                , test "foldr on large list (>2000 elements) triggers foldl fallback" <|
+                    \() ->
+                        let
+                            bigList = List.range 1 2500
+                        in
+                        Expect.equal (2500 * 2501 // 2) (List.foldr (+) 0 bigList)
+                , test "map on large list uses foldr which triggers fallback" <|
+                    \() ->
+                        let
+                            bigList = List.range 1 2500
+                        in
+                        Expect.equal 2500 (List.length (List.map identity bigList))
+                , test "filter on large list triggers foldr fallback" <|
+                    \() ->
+                        let
+                            bigList = List.range 1 2500
+                        in
+                        Expect.equal 1250 (List.length (List.filter (\x -> modBy 2 x == 0) bigList))
+                , test "take 1 from list exercises n==1 branch" <|
+                    \() ->
+                        Expect.equal [1] (List.take 1 [1, 2, 3])
+                , test "take 2 from list exercises n==2 branch" <|
+                    \() ->
+                        Expect.equal [1, 2] (List.take 2 [1, 2, 3, 4])
+                , test "take 3 from list exercises n==3 branch" <|
+                    \() ->
+                        Expect.equal [1, 2, 3] (List.take 3 [1, 2, 3, 4, 5])
+                , test "take more than available returns full list" <|
+                    \() ->
+                        Expect.equal [1, 2] (List.take 10 [1, 2])
+                , test "takeReverse exercises empty list branch" <|
+                    \() ->
+                        Expect.equal [] (List.take 5 [])
+                , test "concatMap with empty results" <|
+                    \() ->
+                        Expect.equal [] (List.concatMap (\_ -> []) [1, 2, 3])
+                , test "indexedMap preserves index" <|
+                    \() ->
+                        Expect.equal [(0, "a"), (1, "b"), (2, "c")]
+                            (List.indexedMap Tuple.pair ["a", "b", "c"])
+                , test "partition with empty list" <|
+                    \() ->
+                        Expect.equal ([], []) (List.partition (\x -> x > 0) [])
+                , test "unzip with empty list" <|
+                    \() ->
+                        Expect.equal ([], []) (List.unzip [])
+                , test "range empty" <|
+                    \() ->
+                        Expect.equal [] (List.range 5 3)
+                , test "range single" <|
+                    \() ->
+                        Expect.equal [5] (List.range 5 5)
+                , test "intersperse empty" <|
+                    \() ->
+                        Expect.equal [] (List.intersperse 0 [])
+                , test "intersperse single" <|
+                    \() ->
+                        Expect.equal [1] (List.intersperse 0 [1])
+                , test "append with empty second" <|
+                    \() ->
+                        Expect.equal [1, 2, 3] (List.append [1, 2, 3] [])
+                , test "append with empty first" <|
+                    \() ->
+                        Expect.equal [1, 2, 3] (List.append [] [1, 2, 3])
+                , test "scanr single element" <|
+                    \() ->
+                        Expect.equal [1, 0] (List.scanr (+) 0 [1])
+                , test "scanr two elements" <|
+                    \() ->
+                        Expect.equal [3, 2, 0] (List.scanr (+) 0 [1, 2])
+                , test "last of long list" <|
+                    \() ->
+                        Expect.equal (Just 100) (List.last (List.range 1 100))
+                , test "init of long list" <|
+                    \() ->
+                        Expect.equal 99 (List.length (Maybe.withDefault [] (List.init (List.range 1 100))))
+                , test "getAt at last" <|
+                    \() ->
+                        Expect.equal (Just 3) (List.getAt 2 [1, 2, 3])
+                , test "removeAt at last" <|
+                    \() ->
+                        Expect.equal [1, 2] (List.removeAt 2 [1, 2, 3])
+                , test "swapAt both in bounds" <|
+                    \() ->
+                        Expect.equal [2, 1, 3] (List.swapAt 0 1 [1, 2, 3])
+                , test "splitWhen empty list" <|
+                    \() ->
+                        Expect.equal ([], []) (List.splitWhen (\x -> x > 5) [])
+                , test "span empty list" <|
+                    \() ->
+                        Expect.equal ([], []) (List.span (\_ -> True) [])
+                , test "dropWhile empty list" <|
+                    \() ->
+                        Expect.equal [] (List.dropWhile (\_ -> True) [])
+                , test "break empty list" <|
+                    \() ->
+                        Expect.equal ([], []) (List.break (\_ -> True) [])
+                , test "subsequences of three" <|
+                    \() ->
+                        Expect.equal 8 (List.length (List.subsequences [1, 2, 3]))
+                , test "permutations of two" <|
+                    \() ->
+                        Expect.equal [[1, 2], [2, 1]] (List.sort (List.permutations [1, 2]))
+                , test "permutations singleton" <|
+                    \() ->
+                        Expect.equal [[1]] (List.permutations [1])
+                , test "minimumBy with multiple same-key" <|
+                    \() ->
+                        Expect.equal (Just "cat") (List.minimumBy String.length ["cat", "dog", "bat"])
+                , test "maximumBy with multiple same-key" <|
+                    \() ->
+                        Expect.equal (Just "mouse") (List.maximumBy String.length ["mouse", "horse"])
+                , test "minimumWith with EQ case" <|
+                    \() ->
+                        Expect.equal (Just 1) (List.minimumWith compare [1, 1, 1])
+                , test "maximumWith with EQ case" <|
+                    \() ->
+                        Expect.equal (Just 1) (List.maximumWith compare [1, 1, 1])
+                , test "foldr with exactly 1 element" <|
+                    \() ->
+                        Expect.equal 5 (List.foldr (+) 0 [5])
+                , test "foldr with exactly 2 elements" <|
+                    \() ->
+                        Expect.equal 7 (List.foldr (+) 0 [3, 4])
+                , test "foldr with exactly 3 elements" <|
+                    \() ->
+                        Expect.equal 12 (List.foldr (+) 0 [3, 4, 5])
+                , test "foldr with exactly 4 elements" <|
+                    \() ->
+                        Expect.equal 22 (List.foldr (+) 0 [3, 4, 5, 10])
+                , test "foldr with 5 elements" <|
+                    \() ->
+                        Expect.equal 35 (List.foldr (+) 0 [3, 4, 5, 10, 13])
+                , test "uniqueBy with duplicates by key" <|
+                    \() ->
+                        Expect.equal ["ab", "c", "def"]
+                            (List.uniqueBy String.length ["ab", "c", "xy", "def", "z"])
+                , test "uniqueBy preserves first by each key" <|
+                    \() ->
+                        Expect.equal ["abc", "de"]
+                            (List.uniqueBy String.length ["abc", "de", "fgh", "ij"])
+                , test "scanr produces correct intermediate values" <|
+                    \() ->
+                        Expect.equal [10, 9, 7, 4, 0]
+                            (List.scanr (+) 0 [1, 2, 3, 4])
+                , test "groupWhile with always True" <|
+                    \() ->
+                        Expect.equal [[1, 2, 3]] (List.groupWhile (\_ _ -> True) [1, 2, 3])
+                , test "filterMap with some matches" <|
+                    \() ->
+                        Expect.equal [2, 4]
+                            (List.filterMap (\x -> if modBy 2 x == 0 then Just x else Nothing) [1, 2, 3, 4, 5])
+                , test "concatMap with multiple results" <|
+                    \() ->
+                        Expect.equal [1, 1, 2, 2, 3, 3]
+                            (List.concatMap (\x -> [x, x]) [1, 2, 3])
+                , test "any with first element matching" <|
+                    \() ->
+                        Expect.equal True (List.any (\x -> x == 1) [1, 2, 3])
+                , test "all with all matching" <|
+                    \() ->
+                        Expect.equal True (List.all (\x -> x > 0) [1, 2, 3])
+                , test "all with none matching" <|
+                    \() ->
+                        Expect.equal False (List.all (\x -> x > 10) [1, 2, 3])
+                , test "sortBy with accessor" <|
+                    \() ->
+                        Expect.equal [1, 2, 3] (List.sortBy identity [3, 1, 2])
+                , test "sortWith custom comparator" <|
+                    \() ->
+                        Expect.equal [3, 2, 1]
+                            (List.sortWith (\a b -> compare b a) [1, 2, 3])
+                , test "take n from list of exactly n elements (n>3)" <|
+                    \() ->
+                        Expect.equal [1, 2, 3, 4] (List.take 4 [1, 2, 3, 4])
+                , test "take from list shorter than 4 at rest3 level" <|
+                    \() ->
+                        Expect.equal [1, 2, 3] (List.take 10 [1, 2, 3])
+                , test "take from list of exactly 2" <|
+                    \() ->
+                        Expect.equal [1, 2] (List.take 10 [1, 2])
+                , test "take from singleton list" <|
+                    \() ->
+                        Expect.equal [1] (List.take 10 [1])
+                , test "take 5 from 6 element list exercises n>3 non-tail path" <|
+                    \() ->
+                        Expect.equal [1, 2, 3, 4, 5] (List.take 5 [1, 2, 3, 4, 5, 6])
+                , test "scanr with 4 elements" <|
+                    \() ->
+                        Expect.equal [10, 9, 7, 4, 0] (List.scanr (+) 0 [1, 2, 3, 4])
+                , test "uniqueBy with all distinct keys" <|
+                    \() ->
+                        Expect.equal ["a", "bb", "ccc"]
+                            (List.uniqueBy String.length ["a", "bb", "ccc"])
+                , test "uniqueBy with all same key" <|
+                    \() ->
+                        Expect.equal ["ab"]
+                            (List.uniqueBy String.length ["ab", "cd", "ef"])
+                , test "takeTailRec triggered with >4000 elements take" <|
+                    \() ->
+                        -- takeFast switches to takeTailRec when ctr > 1000
+                        -- Each recursion processes 4 elements, so after 1001 recursions
+                        -- we need 4004+ elements. take 4500 from 5000 ensures it.
+                        let
+                            bigList = List.range 1 6000
+                            taken = List.take 5500 bigList
+                        in
+                        Expect.equal (Just 5500) (List.last taken)
+                , test "takeFast with empty rest after first element" <|
+                    \() ->
+                        -- Exercises the `_ -> list` branch at rest level
+                        Expect.equal [1] (List.take 5 [1])
+                , test "takeFast with empty rest2 after second element" <|
+                    \() ->
+                        -- Exercises the `_ -> list` branch at rest2 level
+                        Expect.equal [1, 2] (List.take 5 [1, 2])
+                , test "takeFast with empty rest3 after third element" <|
+                    \() ->
+                        -- Exercises the `_ -> list` branch at rest3 level
+                        Expect.equal [1, 2, 3] (List.take 5 [1, 2, 3])
+                , test "takeReverse with empty list" <|
+                    \() ->
+                        -- takeReverse hits the [] branch when n > list length
+                        Expect.equal [] (List.take 100 [])
+                , test "foldrHelper ctr > 500 fallback" <|
+                    \() ->
+                        -- foldrHelper switches to foldl+reverse at ctr > 500
+                        -- Each level processes 4 elements, so 501 levels = 2004+ elements
+                        -- After the 2004th element it does foldl on the rest
+                        let
+                            bigList = List.range 1 3000
+                        in
+                        Expect.equal (3000 * 3001 // 2) (List.foldr (+) 0 bigList)
+                , test "removeFirst reaches end of list without finding target" <|
+                    \() ->
+                        -- In permutations, removeFirst is called. When target isn't found,
+                        -- it returns []. Let's test permutations which exercises this.
+                        Expect.equal 6 (List.length (List.permutations [1, 2, 3]))
+                ]
+            ]
         ]
 
 

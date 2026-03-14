@@ -6,6 +6,14 @@ effect module Task where { command = MyCmd } exposing
   , andThen
   , onError, mapError
   , perform, attempt
+  , fromMaybe, fromResult
+  , MyCmd(..)
+  , cmdMap
+  , init
+  , onEffects
+  , onSelfMsg
+  , spawnCmd
+  , discardValue
   )
 
 {-| Tasks make it easy to describe asynchronous operations that may fail, like
@@ -41,9 +49,9 @@ import Result exposing (Result(..))
 - [`focus : String -> Task Error ()`][focus]
 - [`sleep : Float -> Task x ()`][sleep]
 
-[now]: /packages/elm/time/latest/Time#now
-[focus]: /packages/elm/browser/latest/Browser-Dom#focus
-[sleep]: /packages/elm/core/latest/Process#sleep
+[now]: /packages/canopy/time/latest/Time#now
+[focus]: /packages/canopy/browser/latest/Browser-Dom#focus
+[sleep]: /packages/canopy/core/latest/Process#sleep
 
 In each case we have a `Task` that will resolve successfully with an `a` value
 or unsuccessfully with an `x` value. So `Browser.Dom.focus` we may fail with an
@@ -67,7 +75,7 @@ type alias Task x a =
 {-| A task that succeeds immediately when run. It is usually used with
 [`andThen`](#andThen). You can use it like `map` if you want:
 
-    import Time -- elm install elm/time
+    import Time -- canopy install canopy/time
 
     timeInMillis : Task x Int
     timeInMillis =
@@ -98,7 +106,7 @@ fail =
 -- MAPPING
 
 
-{-| Transform a task. Maybe you want to use [`elm/time`][time] to figure
+{-| Transform a task. Maybe you want to use [`canopy/time`][time] to figure
 out what time it will be in one hour:
 
     import Task exposing (Task)
@@ -112,19 +120,24 @@ out what time it will be in one hour:
     addAnHour time =
       Time.millisToPosix (Time.posixToMillis time + 60 * 60 * 1000)
 
-[time]: /packages/elm/time/latest/
+[time]: /packages/canopy/time/latest/
 -}
 map : (a -> b) -> Task x a -> Task x b
 map func taskA =
   taskA
-    |> andThen (\a -> succeed (func a))
+    |> andThen (mapApply func)
+
+
+mapApply : (a -> b) -> a -> Task x b
+mapApply func a =
+  succeed (func a)
 
 
 {-| Put the results of two tasks together. For example, if we wanted to know
-the current month, we could use [`elm/time`][time] to ask:
+the current month, we could use [`canopy/time`][time] to ask:
 
     import Task exposing (Task)
-    import Time -- elm install elm/time
+    import Time -- canopy install canopy/time
 
     getMonth : Task x Int
     getMonth =
@@ -134,43 +147,113 @@ the current month, we could use [`elm/time`][time] to ask:
 order, so it would try the first request and only continue after it succeeds.
 If it fails, the whole thing fails!
 
-[time]: /packages/elm/time/latest/
+[time]: /packages/canopy/time/latest/
 -}
 map2 : (a -> b -> result) -> Task x a -> Task x b -> Task x result
 map2 func taskA taskB =
   taskA
-    |> andThen (\a -> taskB
-    |> andThen (\b -> succeed (func a b)))
+    |> andThen (map2Step func taskB)
+
+
+map2Step : (a -> b -> result) -> Task x b -> a -> Task x result
+map2Step func taskB a =
+  taskB
+    |> andThen (map2Final func a)
+
+
+map2Final : (a -> b -> result) -> a -> b -> Task x result
+map2Final func a b =
+  succeed (func a b)
 
 
 {-|-}
 map3 : (a -> b -> c -> result) -> Task x a -> Task x b -> Task x c -> Task x result
 map3 func taskA taskB taskC =
   taskA
-    |> andThen (\a -> taskB
-    |> andThen (\b -> taskC
-    |> andThen (\c -> succeed (func a b c))))
+    |> andThen (map3StepA func taskB taskC)
+
+
+map3StepA : (a -> b -> c -> result) -> Task x b -> Task x c -> a -> Task x result
+map3StepA func taskB taskC a =
+  taskB
+    |> andThen (map3StepB func taskC a)
+
+
+map3StepB : (a -> b -> c -> result) -> Task x c -> a -> b -> Task x result
+map3StepB func taskC a b =
+  taskC
+    |> andThen (map3Final func a b)
+
+
+map3Final : (a -> b -> c -> result) -> a -> b -> c -> Task x result
+map3Final func a b c =
+  succeed (func a b c)
 
 
 {-|-}
 map4 : (a -> b -> c -> d -> result) -> Task x a -> Task x b -> Task x c -> Task x d -> Task x result
 map4 func taskA taskB taskC taskD =
   taskA
-    |> andThen (\a -> taskB
-    |> andThen (\b -> taskC
-    |> andThen (\c -> taskD
-    |> andThen (\d -> succeed (func a b c d)))))
+    |> andThen (map4StepA func taskB taskC taskD)
+
+
+map4StepA : (a -> b -> c -> d -> result) -> Task x b -> Task x c -> Task x d -> a -> Task x result
+map4StepA func taskB taskC taskD a =
+  taskB
+    |> andThen (map4StepB func taskC taskD a)
+
+
+map4StepB : (a -> b -> c -> d -> result) -> Task x c -> Task x d -> a -> b -> Task x result
+map4StepB func taskC taskD a b =
+  taskC
+    |> andThen (map4StepC func taskD a b)
+
+
+map4StepC : (a -> b -> c -> d -> result) -> Task x d -> a -> b -> c -> Task x result
+map4StepC func taskD a b c =
+  taskD
+    |> andThen (map4Final func a b c)
+
+
+map4Final : (a -> b -> c -> d -> result) -> a -> b -> c -> d -> Task x result
+map4Final func a b c d =
+  succeed (func a b c d)
 
 
 {-|-}
 map5 : (a -> b -> c -> d -> e -> result) -> Task x a -> Task x b -> Task x c -> Task x d -> Task x e -> Task x result
 map5 func taskA taskB taskC taskD taskE =
   taskA
-    |> andThen (\a -> taskB
-    |> andThen (\b -> taskC
-    |> andThen (\c -> taskD
-    |> andThen (\d -> taskE
-    |> andThen (\e -> succeed (func a b c d e))))))
+    |> andThen (map5StepA func taskB taskC taskD taskE)
+
+
+map5StepA : (a -> b -> c -> d -> e -> result) -> Task x b -> Task x c -> Task x d -> Task x e -> a -> Task x result
+map5StepA func taskB taskC taskD taskE a =
+  taskB
+    |> andThen (map5StepB func taskC taskD taskE a)
+
+
+map5StepB : (a -> b -> c -> d -> e -> result) -> Task x c -> Task x d -> Task x e -> a -> b -> Task x result
+map5StepB func taskC taskD taskE a b =
+  taskC
+    |> andThen (map5StepC func taskD taskE a b)
+
+
+map5StepC : (a -> b -> c -> d -> e -> result) -> Task x d -> Task x e -> a -> b -> c -> Task x result
+map5StepC func taskD taskE a b c =
+  taskD
+    |> andThen (map5StepD func taskE a b c)
+
+
+map5StepD : (a -> b -> c -> d -> e -> result) -> Task x e -> a -> b -> c -> d -> Task x result
+map5StepD func taskE a b c d =
+  taskE
+    |> andThen (map5Final func a b c d)
+
+
+map5Final : (a -> b -> c -> d -> e -> result) -> a -> b -> c -> d -> e -> Task x result
+map5Final func a b c d e =
+  succeed (func a b c d e)
 
 
 {-| Start with a list of tasks, and turn them into a single task that returns a
@@ -258,9 +341,9 @@ type MyCmd msg =
 
 
 {-| Like I was saying in the [`Task`](#Task) documentation, just having a
-`Task` does not mean it is done. We must command Elm to `perform` the task:
+`Task` does not mean it is done. We must command Canopy to `perform` the task:
 
-    import Time  -- elm install elm/time
+    import Time  -- canopy install canopy/time
     import Task
 
     type Msg
@@ -272,12 +355,12 @@ type MyCmd msg =
     getNewTime =
       Task.perform NewTime Time.now
 
-If you have worked through [`guide.elm-lang.org`][guide] (highly recommended!)
-you will recognize `Cmd` from the section on The Elm Architecture. So we have
-changed a task like "make delicious lasagna" into a command like "Hey Elm, make
+If you have worked through [`canopy-lang.org`][guide] (highly recommended!)
+you will recognize `Cmd` from the section on The Canopy Architecture. So we have
+changed a task like "make delicious lasagna" into a command like "Hey Canopy, make
 delicious lasagna and give it to my `update` function as a `Msg` value."
 
-[guide]: https://guide.elm-lang.org/
+[guide]: https://canopy-lang.org/
 -}
 perform : (a -> msg) -> Task Never a -> Cmd msg
 perform toMessage task =
@@ -287,7 +370,7 @@ perform toMessage task =
 {-| This is very similar to [`perform`](#perform) except it can handle failures!
 So we could _attempt_ to focus on a certain DOM node like this:
 
-    import Browser.Dom  -- elm install elm/browser
+    import Browser.Dom  -- canopy install canopy/browser
     import Task
 
     type Msg
@@ -300,13 +383,13 @@ So we could _attempt_ to focus on a certain DOM node like this:
       Task.attempt Focus (Browser.Dom.focus "my-app-search-box")
 
 So the task is "focus on this DOM node" and we are turning it into the command
-"Hey Elm, attempt to focus on this DOM node and give me a `Msg` about whether
+"Hey Canopy, attempt to focus on this DOM node and give me a `Msg` about whether
 you succeeded or failed."
 
-**Note:** Definitely work through [`guide.elm-lang.org`][guide] to get a
-feeling for how commands fit into The Elm Architecture.
+**Note:** Definitely work through [`canopy-lang.org`][guide] to get a
+feeling for how commands fit into The Canopy Architecture.
 
-[guide]: https://guide.elm-lang.org/
+[guide]: https://canopy-lang.org/
 -}
 attempt : (Result x a -> msg) -> Task x a -> Cmd msg
 attempt resultToMessage task =
@@ -334,8 +417,13 @@ init =
 onEffects : Platform.Router msg Never -> List (MyCmd msg) -> () -> Task Never ()
 onEffects router commands state =
   map
-    (\_ -> ())
+    discardValue
     (sequence (List.map (spawnCmd router) commands))
+
+
+discardValue : a -> ()
+discardValue _ =
+  ()
 
 
 onSelfMsg : Platform.Router msg Never -> Never -> () -> Task Never ()
@@ -349,3 +437,39 @@ spawnCmd router (Perform task) =
     task
       |> andThen (Platform.sendToApp router)
   )
+
+
+
+-- CONVERSIONS
+
+
+{-| Convert a `Maybe` value into a task. If the value is `Nothing`, the task
+fails with the given error. If the value is `Just a`, the task succeeds with `a`.
+
+    fromMaybe "not found" (Just 42)   -- succeed 42
+    fromMaybe "not found" Nothing     -- fail "not found"
+-}
+fromMaybe : x -> Maybe a -> Task x a
+fromMaybe err maybe =
+  case maybe of
+    Just a ->
+      succeed a
+
+    Nothing ->
+      fail err
+
+
+{-| Convert a `Result` value into a task. If the result is `Err x`, the task
+fails with `x`. If the result is `Ok a`, the task succeeds with `a`.
+
+    fromResult (Ok 42)          -- succeed 42
+    fromResult (Err "oops")     -- fail "oops"
+-}
+fromResult : Result x a -> Task x a
+fromResult result =
+  case result of
+    Ok a ->
+      succeed a
+
+    Err x ->
+      fail x

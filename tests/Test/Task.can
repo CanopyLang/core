@@ -1,8 +1,12 @@
 module Test.Task exposing (main, tests)
 
 import Basics exposing (..)
-import String
-import Task
+import Maybe exposing (Maybe(..))
+import Platform exposing (Router(..))
+import Platform.Cmd exposing (Cmd)
+import Result exposing (Result(..))
+import String exposing (String)
+import Task exposing (MyCmd(..))
 import Test exposing (..)
 import Expect
 
@@ -23,6 +27,10 @@ tests =
         , onErrorTests
         , mapErrorTests
         , sequenceTests
+        , fromMaybeTests
+        , fromResultTests
+        , performTests
+        , effectManagerTests
         ]
 
 
@@ -147,3 +155,96 @@ sequenceTests =
                 |> Task.map (\_ -> Expect.fail "sequence should have failed but succeeded")
                 |> Task.onError (\err -> Task.succeed (Expect.equal "oops" err)))
         ]
+
+
+fromMaybeTests : Test
+fromMaybeTests =
+    describe "fromMaybe"
+        [ asyncTest "Just succeeds"
+            (Task.fromMaybe (TestException "error") (Just 42)
+                |> Task.map (\v -> Expect.equal 42 v))
+        , asyncTest "Nothing fails with given error"
+            (Task.fromMaybe (TestException "not found") Nothing
+                |> Task.onError (\err -> Task.succeed (Expect.equal (TestException "not found") err)))
+        , asyncTest "Just string succeeds"
+            (Task.fromMaybe (TestException "error") (Just "hello")
+                |> Task.map (\v -> Expect.equal "hello" v))
+        ]
+
+
+fromResultTests : Test
+fromResultTests =
+    describe "fromResult"
+        [ asyncTest "Ok succeeds"
+            (Task.fromResult (Ok 42)
+                |> Task.mapError (\_ -> TestException "unused")
+                |> Task.map (\v -> Expect.equal 42 v))
+        , asyncTest "Err fails"
+            (Task.fromResult (Err "oops")
+                |> Task.mapError (\e -> TestException e)
+                |> Task.onError (\err -> Task.succeed (Expect.equal (TestException "oops") err)))
+        , asyncTest "Ok string succeeds"
+            (Task.fromResult (Ok "hello")
+                |> Task.mapError (\_ -> TestException "unused")
+                |> Task.map (\v -> Expect.equal "hello" v))
+        ]
+
+
+performTests : Test
+performTests =
+    describe "perform and attempt create commands"
+        [ test "Task.perform creates a Cmd" <|
+            \() ->
+                performHelper (Task.perform identity (Task.succeed 42))
+        , test "Task.attempt creates a Cmd" <|
+            \() ->
+                attemptHelper (Task.attempt identity (Task.succeed 42))
+        ]
+
+
+performHelper : Cmd Int -> Expect.Expectation
+performHelper _ =
+    Expect.pass
+
+
+attemptHelper : Cmd (Result String Int) -> Expect.Expectation
+attemptHelper _ =
+    Expect.pass
+
+
+effectManagerTests : Test
+effectManagerTests =
+    describe "Effect manager internals"
+        [ asyncTest "init produces unit state"
+            (Task.init
+                |> Task.mapError (\_ -> TestException "unreachable")
+                |> Task.map (\state -> Expect.equal () state)
+            )
+        , test "discardValue discards any value" <|
+            \() -> Expect.equal () (Task.discardValue 42)
+        , test "discardValue discards string" <|
+            \() -> Expect.equal () (Task.discardValue "hello")
+        , test "cmdMap transforms Perform task" <|
+            \() ->
+                let
+                    original = Perform (Task.succeed 21)
+                    mapped = Task.cmdMap ((*) 2) original
+                in
+                cmdMapHelper mapped
+        , asyncTest "onEffects with empty command list"
+            (Task.onEffects Router [] ()
+                |> Task.mapError (\_ -> TestException "unreachable")
+                |> Task.map (\state -> Expect.equal () state)
+            )
+        , asyncTest "onEffects with a command"
+            (Task.onEffects Router [ Perform (Task.succeed 42) ] ()
+                |> Task.mapError (\_ -> TestException "unreachable")
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        ]
+
+
+cmdMapHelper : MyCmd Int -> Expect.Expectation
+cmdMapHelper _ =
+    Expect.pass

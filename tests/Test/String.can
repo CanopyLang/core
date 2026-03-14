@@ -63,6 +63,14 @@ tests =
                 , badInt "0x12.0"
                 , badInt "0x12an"
                 , goodInt "1000000" 1000000
+                , goodInt "9007199254740991" 9007199254740991
+                , goodInt "-9007199254740991" -9007199254740991
+                , badInt "9007199254740992"
+                , badInt "-9007199254740992"
+                , badInt "99999999999999999"
+                , badInt "100000000000000000"
+                , goodInt "+9007199254740991" 9007199254740991
+                , badInt "+9007199254740992"
                 ]
 
         floatTests =
@@ -210,7 +218,8 @@ tests =
 
         paddingTests =
             describe "Padding"
-                [ test "pad basic" <| \() -> Expect.equal "...hi..." (String.pad 7 '.' "hi")
+                [ test "pad basic" <| \() -> Expect.equal "...hi.." (String.pad 7 '.' "hi")
+                , test "pad even" <| \() -> Expect.equal "..hi.." (String.pad 6 '.' "hi")
                 , test "pad already long enough" <| \() -> Expect.equal "hello" (String.pad 3 '.' "hello")
                 , test "pad exact" <| \() -> Expect.equal "hi" (String.pad 2 '.' "hi")
                 , test "padLeft basic" <| \() -> Expect.equal "...hi" (String.padLeft 5 '.' "hi")
@@ -232,6 +241,458 @@ tests =
                 , test "trimRight" <| \() -> Expect.equal "  hello" (String.trimRight "  hello  ")
                 , test "trimRight no whitespace" <| \() -> Expect.equal "hello" (String.trimRight "hello")
                 ]
+
+        extrasTests =
+            describe "Extras"
+                [ describe "toSentenceCase"
+                    [ test "basic" <| \() -> Expect.equal "Hello world" (String.toSentenceCase "hello world")
+                    , test "all caps" <| \() -> Expect.equal "Hello" (String.toSentenceCase "HELLO")
+                    , test "empty" <| \() -> Expect.equal "" (String.toSentenceCase "")
+                    , test "already sentence" <| \() -> Expect.equal "Hello world" (String.toSentenceCase "Hello World")
+                    , test "single char" <| \() -> Expect.equal "A" (String.toSentenceCase "a")
+                    , test "with numbers" <| \() -> Expect.equal "Hello 123 world" (String.toSentenceCase "hello 123 world")
+                    ]
+                , describe "toTitleCase"
+                    [ test "basic" <| \() -> Expect.equal "Hello World" (String.toTitleCase "hello world")
+                    , test "multiple words" <| \() -> Expect.equal "Once Upon A Time" (String.toTitleCase "once upon a time")
+                    , test "empty" <| \() -> Expect.equal "" (String.toTitleCase "")
+                    , test "single word" <| \() -> Expect.equal "Hello" (String.toTitleCase "hello")
+                    , test "already title" <| \() -> Expect.equal "Already Title" (String.toTitleCase "Already Title")
+                    , test "all lower three words" <| \() -> Expect.equal "Foo Bar Baz" (String.toTitleCase "foo bar baz")
+                    ]
+                , describe "toCamelCase"
+                    [ test "from snake" <| \() -> Expect.equal "helloWorld" (String.toCamelCase "hello_world")
+                    , test "from spaces" <| \() -> Expect.equal "helloWorld" (String.toCamelCase "Hello World")
+                    , test "from kebab" <| \() -> Expect.equal "kebabCase" (String.toCamelCase "kebab-case")
+                    , test "empty" <| \() -> Expect.equal "" (String.toCamelCase "")
+                    , test "already camel" <| \() -> Expect.equal "camelCase" (String.toCamelCase "camelCase")
+                    , test "single word" <| \() -> Expect.equal "hello" (String.toCamelCase "hello")
+                    , test "three words" <| \() -> Expect.equal "oneTwoThree" (String.toCamelCase "one_two_three")
+                    ]
+                , describe "toKebabCase"
+                    [ test "from camel" <| \() -> Expect.equal "hello-world" (String.toKebabCase "helloWorld")
+                    , test "from spaces" <| \() -> Expect.equal "hello-world" (String.toKebabCase "Hello World")
+                    , test "from snake" <| \() -> Expect.equal "snake-case" (String.toKebabCase "snake_case")
+                    , test "empty" <| \() -> Expect.equal "" (String.toKebabCase "")
+                    , test "single word" <| \() -> Expect.equal "hello" (String.toKebabCase "hello")
+                    , test "three words from camel" <| \() -> Expect.equal "one-two-three" (String.toKebabCase "oneTwoThree")
+                    ]
+                , describe "toSnakeCase"
+                    [ test "from camel" <| \() -> Expect.equal "hello_world" (String.toSnakeCase "helloWorld")
+                    , test "from spaces" <| \() -> Expect.equal "hello_world" (String.toSnakeCase "Hello World")
+                    , test "from kebab" <| \() -> Expect.equal "kebab_case" (String.toSnakeCase "kebab-case")
+                    , test "empty" <| \() -> Expect.equal "" (String.toSnakeCase "")
+                    , test "single word" <| \() -> Expect.equal "hello" (String.toSnakeCase "hello")
+                    , test "three words from camel" <| \() -> Expect.equal "one_two_three" (String.toSnakeCase "oneTwoThree")
+                    ]
+                , describe "toPascalCase"
+                    [ test "from snake" <| \() -> Expect.equal "HelloWorld" (String.toPascalCase "hello_world")
+                    , test "from spaces" <| \() -> Expect.equal "HelloWorld" (String.toPascalCase "hello world")
+                    , test "from camel" <| \() -> Expect.equal "CamelCase" (String.toPascalCase "camelCase")
+                    , test "empty" <| \() -> Expect.equal "" (String.toPascalCase "")
+                    , test "from kebab" <| \() -> Expect.equal "SomeComponent" (String.toPascalCase "some-component")
+                    , test "single word" <| \() -> Expect.equal "Hello" (String.toPascalCase "hello")
+                    ]
+                , describe "decapitalize"
+                    [ test "basic" <| \() -> Expect.equal "hello" (String.decapitalize "Hello")
+                    , test "all caps" <| \() -> Expect.equal "hELLO" (String.decapitalize "HELLO")
+                    , test "empty" <| \() -> Expect.equal "" (String.decapitalize "")
+                    , test "already lower" <| \() -> Expect.equal "hello" (String.decapitalize "hello")
+                    , test "single char upper" <| \() -> Expect.equal "a" (String.decapitalize "A")
+                    , test "single char lower" <| \() -> Expect.equal "z" (String.decapitalize "z")
+                    ]
+                , describe "classify"
+                    [ test "from snake" <| \() -> Expect.equal "HelloWorld" (String.classify "hello_world")
+                    , test "from kebab" <| \() -> Expect.equal "SomeComponent" (String.classify "some-component")
+                    , test "empty" <| \() -> Expect.equal "" (String.classify "")
+                    , test "from spaces" <| \() -> Expect.equal "MyClass" (String.classify "my class")
+                    , test "single word" <| \() -> Expect.equal "Foo" (String.classify "foo")
+                    ]
+                , describe "dasherize"
+                    [ test "from underscores" <| \() -> Expect.equal "hello-world" (String.dasherize "hello_world")
+                    , test "from spaces" <| \() -> Expect.equal "hello-world" (String.dasherize "hello world")
+                    , test "already dashed" <| \() -> Expect.equal "already-dashed" (String.dasherize "already-dashed")
+                    , test "multiple underscores" <| \() -> Expect.equal "a-b-c" (String.dasherize "a_b_c")
+                    , test "empty" <| \() -> Expect.equal "" (String.dasherize "")
+                    ]
+                , describe "underscore"
+                    [ test "from dashes" <| \() -> Expect.equal "hello_world" (String.underscore "hello-world")
+                    , test "from spaces" <| \() -> Expect.equal "hello_world" (String.underscore "hello world")
+                    , test "already underscored" <| \() -> Expect.equal "already_underscored" (String.underscore "already_underscored")
+                    , test "multiple dashes" <| \() -> Expect.equal "a_b_c" (String.underscore "a-b-c")
+                    , test "empty" <| \() -> Expect.equal "" (String.underscore "")
+                    ]
+                , describe "humanize"
+                    [ test "from snake" <| \() -> Expect.equal "Hello world" (String.humanize "hello_world")
+                    , test "from camel" <| \() -> Expect.equal "Hello world" (String.humanize "helloWorld")
+                    , test "empty" <| \() -> Expect.equal "" (String.humanize "")
+                    , test "from kebab" <| \() -> Expect.equal "Hello world" (String.humanize "hello-world")
+                    , test "single word" <| \() -> Expect.equal "Hello" (String.humanize "hello")
+                    ]
+                , describe "surround"
+                    [ test "quotes" <| \() -> Expect.equal "\"hello\"" (String.surround "\"" "hello")
+                    , test "parens" <| \() -> Expect.equal "(abc(" (String.surround "(" "abc")
+                    , test "dashes" <| \() -> Expect.equal "--text--" (String.surround "--" "text")
+                    , test "empty wrapper" <| \() -> Expect.equal "hello" (String.surround "" "hello")
+                    , test "empty string" <| \() -> Expect.equal "**" (String.surround "*" "")
+                    , test "multi-char wrapper" <| \() -> Expect.equal "<<<hello<<<" (String.surround "<<<" "hello")
+                    ]
+                , describe "wrap"
+                    [ test "basic" <| \() -> Expect.equal "hi\nthere" (String.wrap 5 "hi there")
+                    , test "short enough" <| \() -> Expect.equal "short" (String.wrap 80 "short")
+                    , test "multiple words" <| \() -> Expect.equal "hello\nworld\nfoo" (String.wrap 5 "hello world foo")
+                    , test "single word" <| \() -> Expect.equal "longword" (String.wrap 3 "longword")
+                    , test "exact fit" <| \() -> Expect.equal "hi ya" (String.wrap 5 "hi ya")
+                    ]
+                , describe "softWrap"
+                    [ test "basic" <| \() -> Expect.equal "hi\nthere" (String.softWrap 5 "hi there")
+                    , test "short enough" <| \() -> Expect.equal "short" (String.softWrap 80 "short")
+                    , test "multiple words" <| \() -> Expect.equal "hello\nworld\nfoo" (String.softWrap 5 "hello world foo")
+                    , test "single word" <| \() -> Expect.equal "longword" (String.softWrap 3 "longword")
+                    , test "exact fit" <| \() -> Expect.equal "hi ya" (String.softWrap 5 "hi ya")
+                    ]
+                , describe "wrapWith"
+                    [ test "custom separator" <| \() -> Expect.equal "hi<br>there" (String.wrapWith "<br>" 5 "hi there")
+                    , test "newline" <| \() -> Expect.equal "hello\nworld" (String.wrapWith "\n" 10 "hello world")
+                    , test "short enough" <| \() -> Expect.equal "hi" (String.wrapWith "<br>" 80 "hi")
+                    , test "pipe separator" <| \() -> Expect.equal "a|b|c" (String.wrapWith "|" 1 "a b c")
+                    , test "three words" <| \() -> Expect.equal "foo<br>bar<br>baz" (String.wrapWith "<br>" 3 "foo bar baz")
+                    ]
+                , describe "ellipsis"
+                    [ test "truncated" <| \() -> Expect.equal "He..." (String.ellipsis 5 "Hello World")
+                    , test "not truncated" <| \() -> Expect.equal "Hello" (String.ellipsis 10 "Hello")
+                    , test "very short" <| \() -> Expect.equal "..." (String.ellipsis 3 "Hello")
+                    , test "exact length" <| \() -> Expect.equal "Hello" (String.ellipsis 5 "Hello")
+                    , test "empty string" <| \() -> Expect.equal "" (String.ellipsis 5 "")
+                    , test "maxLen 4" <| \() -> Expect.equal "H..." (String.ellipsis 4 "Hello World")
+                    ]
+                , describe "softEllipsis"
+                    [ test "truncated at word" <| \() -> Expect.equal "Hello..." (String.softEllipsis 10 "Hello beautiful world")
+                    , test "not truncated" <| \() -> Expect.equal "short" (String.softEllipsis 50 "short")
+                    , test "very short" <| \() -> Expect.equal "..." (String.softEllipsis 3 "Hello World")
+                    , test "empty string" <| \() -> Expect.equal "" (String.softEllipsis 10 "")
+                    , test "single word too long" <| \() -> Expect.equal "Hel..." (String.softEllipsis 6 "Hello World")
+                    ]
+                , describe "clean"
+                    [ test "basic" <| \() -> Expect.equal "hello world" (String.clean "  hello   world  ")
+                    , test "tabs and newlines" <| \() -> Expect.equal "hello world" (String.clean "\t\nhello\t\tworld\n")
+                    , test "empty" <| \() -> Expect.equal "" (String.clean "")
+                    , test "single word" <| \() -> Expect.equal "hello" (String.clean "  hello  ")
+                    , test "only whitespace" <| \() -> Expect.equal "" (String.clean "   \t\n  ")
+                    ]
+                , describe "isBlank"
+                    [ test "empty" <| \() -> Expect.equal True (String.isBlank "")
+                    , test "spaces" <| \() -> Expect.equal True (String.isBlank "   ")
+                    , test "tabs and newlines" <| \() -> Expect.equal True (String.isBlank "\t\n")
+                    , test "not blank" <| \() -> Expect.equal False (String.isBlank "hello")
+                    , test "whitespace with char" <| \() -> Expect.equal False (String.isBlank "  a  ")
+                    ]
+                , describe "insertAt"
+                    [ test "middle" <| \() -> Expect.equal "Hello beautiful world" (String.insertAt 5 " beautiful" "Hello world")
+                    , test "beginning" <| \() -> Expect.equal "Hey there" (String.insertAt 0 "Hey " "there")
+                    , test "end" <| \() -> Expect.equal "Hello!" (String.insertAt 5 "!" "Hello")
+                    , test "empty insert" <| \() -> Expect.equal "Hello" (String.insertAt 3 "" "Hello")
+                    , test "into empty" <| \() -> Expect.equal "abc" (String.insertAt 0 "abc" "")
+                    ]
+                , describe "removeAt"
+                    [ test "middle" <| \() -> Expect.equal "Hello!" (String.removeAt 5 6 "Hello world!")
+                    , test "beginning" <| \() -> Expect.equal " world" (String.removeAt 0 5 "Hello world")
+                    , test "zero length" <| \() -> Expect.equal "Hello" (String.removeAt 0 0 "Hello")
+                    , test "remove all" <| \() -> Expect.equal "" (String.removeAt 0 5 "Hello")
+                    , test "single char" <| \() -> Expect.equal "Hllo" (String.removeAt 1 1 "Hello")
+                    ]
+                , describe "replaceSlice"
+                    [ test "basic" <| \() -> Expect.equal "Hello universe!" (String.replaceSlice "universe" 6 11 "Hello world!")
+                    , test "delete" <| \() -> Expect.equal "Hello!" (String.replaceSlice "" 5 11 "Hello world!")
+                    , test "beginning" <| \() -> Expect.equal "Hi world" (String.replaceSlice "Hi" 0 5 "Hello world")
+                    , test "expand" <| \() -> Expect.equal "Hello beautiful world!" (String.replaceSlice "beautiful world" 6 11 "Hello world!")
+                    , test "single char" <| \() -> Expect.equal "Hxllo" (String.replaceSlice "x" 1 2 "Hello")
+                    ]
+                , describe "break"
+                    [ test "middle" <| \() -> Expect.equal ("Hello", " world") (String.break 5 "Hello world")
+                    , test "beginning" <| \() -> Expect.equal ("", "Hello") (String.break 0 "Hello")
+                    , test "beyond end" <| \() -> Expect.equal ("Hi", "") (String.break 10 "Hi")
+                    , test "at end" <| \() -> Expect.equal ("Hello", "") (String.break 5 "Hello")
+                    , test "empty string" <| \() -> Expect.equal ("", "") (String.break 0 "")
+                    ]
+                , describe "countOccurrences"
+                    [ test "single char" <| \() -> Expect.equal 5 (String.countOccurrences "a" "abracadabra")
+                    , test "multi char" <| \() -> Expect.equal 2 (String.countOccurrences "ab" "abcabc")
+                    , test "no match" <| \() -> Expect.equal 0 (String.countOccurrences "z" "hello")
+                    , test "empty needle" <| \() -> Expect.equal 0 (String.countOccurrences "" "hello")
+                    , test "consecutive" <| \() -> Expect.equal 3 (String.countOccurrences "aa" "aaaaaa")
+                    , test "single occurrence" <| \() -> Expect.equal 1 (String.countOccurrences "hello" "hello")
+                    ]
+                , describe "stripTags"
+                    [ test "basic" <| \() -> Expect.equal "Hello" (String.stripTags "<p>Hello</p>")
+                    , test "multiple tags" <| \() -> Expect.equal "bold and italic" (String.stripTags "<b>bold</b> and <i>italic</i>")
+                    , test "no tags" <| \() -> Expect.equal "no tags" (String.stripTags "no tags")
+                    , test "empty" <| \() -> Expect.equal "" (String.stripTags "")
+                    , test "nested tags" <| \() -> Expect.equal "nested" (String.stripTags "<div><span>nested</span></div>")
+                    , test "self-closing" <| \() -> Expect.equal "beforeafter" (String.stripTags "before<br/>after")
+                    , test "with attributes" <| \() -> Expect.equal "link" (String.stripTags "<a href=\"url\">link</a>")
+                    ]
+                , describe "nonEmpty"
+                    [ test "empty" <| \() -> Expect.equal Nothing (String.nonEmpty "")
+                    , test "non-empty" <| \() -> Expect.equal (Just "hello") (String.nonEmpty "hello")
+                    , test "whitespace is non-empty" <| \() -> Expect.equal (Just " ") (String.nonEmpty " ")
+                    , test "single char" <| \() -> Expect.equal (Just "x") (String.nonEmpty "x")
+                    ]
+                , describe "nonBlank"
+                    [ test "empty" <| \() -> Expect.equal Nothing (String.nonBlank "")
+                    , test "spaces" <| \() -> Expect.equal Nothing (String.nonBlank "   ")
+                    , test "non-blank" <| \() -> Expect.equal (Just "hello") (String.nonBlank "hello")
+                    , test "whitespace with content" <| \() -> Expect.equal (Just " hi ") (String.nonBlank " hi ")
+                    , test "tabs only" <| \() -> Expect.equal Nothing (String.nonBlank "\t\t")
+                    , test "newlines only" <| \() -> Expect.equal Nothing (String.nonBlank "\n\n")
+                    ]
+                , describe "splitWords edge cases"
+                    [ test "consecutive uppercase then lowercase triggers acronym split" <|
+                        \() -> Expect.equal "xml-parser" (String.toKebabCase "XMLParser")
+                    , test "all uppercase" <|
+                        \() -> Expect.equal "abc" (String.toKebabCase "ABC")
+                    , test "mixed separators" <|
+                        \() -> Expect.equal "hello-world-foo" (String.toKebabCase "hello_world-foo")
+                    , test "leading separator" <|
+                        \() -> Expect.equal "hello" (String.toKebabCase "_hello")
+                    , test "trailing separator" <|
+                        \() -> Expect.equal "hello" (String.toKebabCase "hello_")
+                    , test "consecutive separators" <|
+                        \() -> Expect.equal "hello-world" (String.toKebabCase "hello__world")
+                    , test "camelCase with numbers" <|
+                        \() -> Expect.equal "get2-go" (String.toKebabCase "get2Go")
+                    , test "acronym at start" <|
+                        \() -> Expect.equal "html-element" (String.toKebabCase "HTMLElement")
+                    , test "acronym at end" <|
+                        \() -> Expect.equal "my-html" (String.toKebabCase "myHTML")
+                    , test "single uppercase letter word" <|
+                        \() -> Expect.equal "a" (String.toKebabCase "A")
+                    , test "uppercase to lowercase transition in middle" <|
+                        \() -> Expect.equal "my-var" (String.toKebabCase "myVar")
+                    , test "lowercase to uppercase transition" <|
+                        \() -> Expect.equal "some-thing" (String.toKebabCase "someThing")
+                    , test "multiple consecutive separators mixed" <|
+                        \() -> Expect.equal "a-b" (String.toKebabCase "a_ b")
+                    , test "tab separator" <|
+                        \() -> Expect.equal "a-b" (String.toKebabCase "a\tb")
+                    , test "newline separator" <|
+                        \() -> Expect.equal "a-b" (String.toKebabCase "a\nb")
+                    , test "carriage return separator" <|
+                        \() -> Expect.equal "a-b" (String.toKebabCase "a\rb")
+                    , test "two uppercase letters followed by lowercase" <|
+                        \() -> Expect.equal "io-stream" (String.toKebabCase "IOStream")
+                    , test "single char to camelCase" <|
+                        \() -> Expect.equal "x" (String.toCamelCase "x")
+                    , test "empty words after splitting" <|
+                        \() -> Expect.equal "" (String.toCamelCase "___")
+                    , test "humanize acronym" <|
+                        \() -> Expect.equal "Xml parser" (String.humanize "XMLParser")
+                    , test "repeat helper exercises binary exponentiation" <|
+                        \() -> Expect.equal "hahaha" (String.repeat 3 "ha")
+                    ]
+                , describe "wrap edge cases"
+                    [ test "empty string wrap" <|
+                        \() -> Expect.equal "" (String.wrap 10 "")
+                    , test "single word longer than width" <|
+                        \() -> Expect.equal "superlongword" (String.wrap 5 "superlongword")
+                    , test "exact width words" <|
+                        \() -> Expect.equal "ab cd" (String.wrap 5 "ab cd")
+                    , test "wrap three short words at width 4" <|
+                        \() -> Expect.equal "ab\ncd\nef" (String.wrapWith "\n" 4 "ab cd ef")
+                    ]
+                , describe "softEllipsis edge cases"
+                    [ test "no space in truncated region" <|
+                        \() -> Expect.equal "Hell..." (String.softEllipsis 7 "Helloooooo World")
+                    , test "maxLen equals string length" <|
+                        \() -> Expect.equal "Hello" (String.softEllipsis 5 "Hello")
+                    , test "maxLen 4 with spaces" <|
+                        \() -> Expect.equal "H..." (String.softEllipsis 4 "Hello World")
+                    ]
+                , describe "repeat edge cases"
+                    [ test "repeat 0" <| \() -> Expect.equal "" (String.repeat 0 "ab")
+                    , test "repeat 1" <| \() -> Expect.equal "ab" (String.repeat 1 "ab")
+                    , test "repeat 2" <| \() -> Expect.equal "xx" (String.repeat 2 "x")
+                    , test "repeat 3" <| \() -> Expect.equal "aaa" (String.repeat 3 "a")
+                    , test "repeat 4" <| \() -> Expect.equal "abababab" (String.repeat 4 "ab")
+                    , test "repeat 5" <| \() -> Expect.equal "xxxxx" (String.repeat 5 "x")
+                    , test "repeat large" <| \() -> Expect.equal 100 (String.length (String.repeat 100 "z"))
+                    , test "repeat negative" <| \() -> Expect.equal "" (String.repeat -1 "ab")
+                    ]
+                , describe "left/right edge cases"
+                    [ test "left exact length" <|
+                        \() -> Expect.equal "abc" (String.left 3 "abc")
+                    , test "right exact length" <|
+                        \() -> Expect.equal "abc" (String.right 3 "abc")
+                    ]
+                , describe "pad edge cases"
+                    [ test "pad larger than string" <|
+                        \() ->
+                            let
+                                result = String.pad 7 '.' "hi"
+                            in
+                            Expect.equal True (String.startsWith ".." result && String.endsWith ".." result)
+                    , test "pad 1 with longer string is identity" <|
+                        \() -> Expect.equal "abc" (String.pad 1 '.' "abc")
+                    ]
+                , describe "softEllipsis additional"
+                    [ test "softEllipsis maxLen 2" <|
+                        \() -> Expect.equal ".." (String.softEllipsis 2 "Hello World")
+                    , test "softEllipsis with space exactly at boundary" <|
+                        \() -> Expect.equal "a b..." (String.softEllipsis 8 "a b c d e f")
+                    ]
+                , describe "lineLength and wrapWordsHelp"
+                    [ test "wrapWith with empty words" <|
+                        \() -> Expect.equal "" (String.wrapWith "\n" 5 "")
+                    , test "wrap single long word" <|
+                        \() -> Expect.equal "abcdefghij" (String.wrap 3 "abcdefghij")
+                    , test "wrap with many words at various widths" <|
+                        \() -> Expect.equal "a b\nc d\ne f" (String.wrapWith "\n" 3 "a b c d e f")
+                    ]
+                , describe "fromList edge cases"
+                    [ test "fromList empty" <|
+                        \() -> Expect.equal "" (String.fromList [])
+                    , test "fromList single" <|
+                        \() -> Expect.equal "a" (String.fromList ['a'])
+                    ]
+                , describe "toList edge cases"
+                    [ test "toList empty" <|
+                        \() -> Expect.equal [] (String.toList "")
+                    , test "toList single" <|
+                        \() -> Expect.equal ['a'] (String.toList "a")
+                    ]
+                , describe "splitWords coverage"
+                    [ test "splitWords with single char" <|
+                        \() -> Expect.equal "a" (String.toCamelCase "a")
+                    , test "splitWords empty to finalizeSplitWords empty current" <|
+                        \() -> Expect.equal "" (String.toCamelCase "")
+                    , test "splitWords with separator only" <|
+                        \() -> Expect.equal "" (String.toCamelCase "_")
+                    , test "splitWords consecutive upper" <|
+                        \() -> Expect.equal "htmlElement" (String.toCamelCase "HTMLElement")
+                    , test "splitWords lower to upper transition" <|
+                        \() -> Expect.equal "helloWorld" (String.toCamelCase "helloWorld")
+                    , test "splitWords upper only word" <|
+                        \() -> Expect.equal "abc" (String.toCamelCase "ABC")
+                    , test "splitWordsCharStep non-empty current" <|
+                        \() -> Expect.equal "abcDef" (String.toCamelCase "abcDef")
+                    , test "splitWordsTransition multi-uppercase then lower" <|
+                        \() -> Expect.equal "xmlParser" (String.toCamelCase "XMLParser")
+                    ]
+                , describe "wrapWordsHelp coverage"
+                    [ test "wrapWordsHelp with empty first line" <|
+                        \() -> Expect.equal "a\nb\nc" (String.wrapWith "\n" 1 "a b c")
+                    , test "wrapWordStep exact fit" <|
+                        \() -> Expect.equal "ab cd" (String.wrapWith "\n" 5 "ab cd")
+                    , test "wrapWordStep overflow" <|
+                        \() -> Expect.equal "abc\ndef" (String.wrapWith "\n" 3 "abc def")
+                    ]
+                , describe "clean coverage"
+                    [ test "clean with multiple whitespace types" <|
+                        \() -> Expect.equal "a b c" (String.clean "  a  b  c  ")
+                    , test "clean with only tabs" <|
+                        \() -> Expect.equal "" (String.clean "\t\t\t")
+                    ]
+                , describe "findLastSpace coverage"
+                    [ test "findLastSpace no space" <|
+                        \() -> Expect.equal "Hell..." (String.softEllipsis 7 "Hellooooworld")
+                    , test "findLastSpace with space early" <|
+                        \() ->
+                            let
+                                result = String.softEllipsis 10 " Hello beautiful world"
+                            in
+                            Expect.equal True (String.endsWith "..." result)
+                    ]
+                , describe "lineLength coverage"
+                    [ test "lineLength with multiple words on one line" <|
+                        \() -> Expect.equal "ab cd ef" (String.wrapWith "\n" 10 "ab cd ef")
+                    , test "lineLength empty list" <|
+                        \() -> Expect.equal "" (String.wrapWith "\n" 10 "")
+                    ]
+                , describe "repeat binary exponentiation coverage"
+                    [ test "repeat 6 exercises bit 1 off then on pattern" <|
+                        \() -> Expect.equal "aaaaaa" (String.repeat 6 "a")
+                    , test "repeat 7 exercises all bits on" <|
+                        \() -> Expect.equal "aaaaaaa" (String.repeat 7 "a")
+                    , test "repeat 8 exercises only high bit" <|
+                        \() -> Expect.equal "aaaaaaaa" (String.repeat 8 "a")
+                    , test "repeat 10 exercises bit pattern 1010" <|
+                        \() -> Expect.equal "aaaaaaaaaa" (String.repeat 10 "a")
+                    , test "repeat 16 exercises single high bit" <|
+                        \() -> Expect.equal 16 (String.length (String.repeat 16 "a"))
+                    ]
+                , describe "splitWordsTransition coverage"
+                    [ test "upper followed by lower with >1 char current triggers acronym split" <|
+                        \() ->
+                            -- "ABc" should split into ["AB", "c"] but since we're going
+                            -- through splitWords: A is upper, B is upper, c is lower.
+                            -- When c comes: prevChar is B (upper), c is lower, current has >1 char
+                            -- This triggers the acronym split branch
+                            Expect.equal "a-bc" (String.toKebabCase "ABc")
+                    , test "three uppercase then lowercase" <|
+                        \() -> Expect.equal "ab-cd" (String.toKebabCase "ABCd")
+                    , test "single uppercase no acronym split" <|
+                        \() -> Expect.equal "a-b" (String.toKebabCase "aB")
+                    , test "uppercase to lowercase transition with exactly 2 chars" <|
+                        \() -> Expect.equal "io-stream" (String.toKebabCase "IOStream")
+                    ]
+                , describe "finalizeSplitWords coverage"
+                    [ test "finalizeSplitWords with non-empty current at end" <|
+                        \() -> Expect.equal "hello" (String.toCamelCase "hello")
+                    , test "finalizeSplitWords with empty current (trailing separator)" <|
+                        \() -> Expect.equal "hello" (String.toCamelCase "hello_")
+                    ]
+                , describe "splitWordsStep coverage"
+                    [ test "separator when current is empty" <|
+                        \() -> Expect.equal "hello" (String.toCamelCase "__hello")
+                    , test "separator when current is non-empty" <|
+                        \() -> Expect.equal "helloWorld" (String.toCamelCase "hello_world")
+                    ]
+                , describe "splitWordsCharStep coverage"
+                    [ test "char when current is empty starts new word" <|
+                        \() -> Expect.equal "a" (String.toCamelCase "a")
+                    , test "char when current is non-empty continues word" <|
+                        \() -> Expect.equal "abc" (String.toCamelCase "abc")
+                    ]
+                , describe "splitWordsTransition else branch"
+                    [ test "non-alpha char followed by another non-alpha stays in same word" <|
+                        \() -> Expect.equal "a12b" (String.toCamelCase "a12b")
+                    , test "lowercase followed by lowercase stays in same word" <|
+                        \() -> Expect.equal "abc" (String.toCamelCase "abc")
+                    , test "digit followed by uppercase" <|
+                        \() -> Expect.equal "get2Go" (String.toCamelCase "get2Go")
+                    ]
+                , describe "capitalizeWord empty string branch"
+                    [ test "capitalizeWord on empty produces empty" <|
+                        \() -> Expect.equal "" (String.toTitleCase "")
+                    ]
+                , describe "findLastSpaceHelp both branches"
+                    [ test "findLastSpace with space at various positions" <|
+                        \() ->
+                            -- "a b c d e" truncated to 6 chars = "a b c "
+                            -- Last space is at position 5
+                            Expect.equal "a b..." (String.softEllipsis 8 "a b c d e f")
+                    , test "findLastSpaceHelp with no spaces at all" <|
+                        \() -> Expect.equal "abc..." (String.softEllipsis 6 "abcdefgh")
+                    ]
+                , describe "wrapWordStep coverage"
+                    [ test "wrapWordStep currentLen == 0 branch" <|
+                        \() ->
+                            -- First word on a new line has currentLen 0
+                            Expect.equal "word" (String.wrap 10 "word")
+                    , test "wrapWordStep adding to existing line" <|
+                        \() -> Expect.equal "a b" (String.wrap 10 "a b")
+                    , test "wrapWordStep overflow triggers new line" <|
+                        \() -> Expect.equal "ab\ncd" (String.wrapWith "\n" 3 "ab cd")
+                    ]
+                , describe "stripTagsHelp coverage"
+                    [ test "stripTags handles closing bracket outside tag" <|
+                        \() -> Expect.equal "ab" (String.stripTags "a>b")
+                    , test "stripTags with content inside tag" <|
+                        \() -> Expect.equal "" (String.stripTags "<tag>")
+                    , test "stripTags handles nested angle brackets" <|
+                        \() -> Expect.equal "text" (String.stripTags "<div class=\"x\">text</div>")
+                    ]
+                ]
     in
         describe "String"
             [ simpleTests
@@ -250,6 +711,7 @@ tests =
             , caseTests
             , paddingTests
             , trimTests
+            , extrasTests
             ]
 
 

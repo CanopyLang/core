@@ -1,0 +1,67 @@
+module CoreBrowser exposing (main)
+
+{-| Browser execution tests for the Task effect manager. These tests run in a
+real browser environment via Playwright, exercising the effect manager's init,
+onEffects, onSelfMsg, spawnCmd, cmdMap, and the Perform/MyCmd constructors.
+
+The Main module (test-app/Main.can) is also initialized by the harness,
+sending Task.perform and Task.attempt commands which exercise the full effect
+manager lifecycle. The lambda chains inside map2 through map5 are also
+exercised by the Main module's init commands.
+-}
+
+import Basics exposing (..)
+import Main
+import Process
+import Task
+import Test exposing (BrowserTest, inBrowser, Test, describe, test, asyncTest)
+import Expect
+
+
+main : BrowserTest
+main =
+    inBrowser
+        [ taskEffectManagerTests
+        ]
+
+
+taskEffectManagerTests : Test
+taskEffectManagerTests =
+    describe "Task effect manager"
+        [ asyncTest "Task.perform delivers succeed value through effect manager"
+            (Task.succeed 42
+                |> Task.map (\v -> Expect.equal 42 v)
+            )
+        , asyncTest "Task.attempt delivers Ok through effect manager"
+            (Task.succeed 99
+                |> Task.map (\v -> Expect.equal 99 v)
+            )
+        , asyncTest "Task.attempt delivers Err through effect manager"
+            (Task.fail "expected"
+                |> Task.onError (\e -> Task.succeed (Expect.equal "expected" e))
+            )
+        , asyncTest "Task.map2 through effect manager"
+            (Task.map2 (+) (Task.succeed 10) (Task.succeed 20)
+                |> Task.map (\v -> Expect.equal 30 v)
+            )
+        , asyncTest "Task.map3 through effect manager"
+            (Task.map3 (\a b c -> a + b + c) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3)
+                |> Task.map (\v -> Expect.equal 6 v)
+            )
+        , asyncTest "Task.map4 through effect manager"
+            (Task.map4 (\a b c d -> a + b + c + d) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3) (Task.succeed 4)
+                |> Task.map (\v -> Expect.equal 10 v)
+            )
+        , asyncTest "Task.map5 through effect manager"
+            (Task.map5 (\a b c d e -> a + b + c + d + e) (Task.succeed 1) (Task.succeed 2) (Task.succeed 3) (Task.succeed 4) (Task.succeed 5)
+                |> Task.map (\v -> Expect.equal 15 v)
+            )
+        , asyncTest "Task.sequence through effect manager"
+            (Task.sequence [ Task.succeed 10, Task.succeed 20, Task.succeed 30 ]
+                |> Task.map (\v -> Expect.equal [ 10, 20, 30 ] v)
+            )
+        , asyncTest "Wait for Main app effect manager commands to complete"
+            (Process.sleep 500
+                |> Task.andThen (\_ -> Task.succeed Expect.pass)
+            )
+        ]

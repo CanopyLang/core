@@ -98,6 +98,12 @@ tests =
                 [ test "Nothing gives Err" <| \() -> Expect.equal (Err "missing") (Result.fromMaybe "missing" Nothing)
                 , test "Just gives Ok" <| \() -> Expect.equal (Ok 42) (Result.fromMaybe "missing" (Just 42))
                 ]
+
+        isOkTests =
+            describe "isOk"
+                [ test "Ok is ok" <| \() -> Expect.equal True (Result.isOk (Ok 42))
+                , test "Err is not ok" <| \() -> Expect.equal False (Result.isOk (Err "e"))
+                ]
     in
         describe "Result Tests"
             [ mapTests
@@ -107,4 +113,5 @@ tests =
             , withDefaultTests
             , mapErrorTests
             , fromMaybeTests
+            , isOkTests
             ]

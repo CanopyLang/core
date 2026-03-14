@@ -36,7 +36,7 @@ main =
 
 tests : Test
 tests =
-    describe "Equality Tests" [ diffTests, recordTests, listTests ]
+    describe "Equality Tests" [ diffTests, recordTests, listTests, maybeRecordTests ]
 
 
 diffTests : Test
@@ -59,6 +59,52 @@ recordTests =
         , test "ctor diff, special case" <| \() -> Expect.equal True ({ ctor = Just 3 } /= { ctor = Nothing })
         , test "records equal" <| \() -> Expect.equal True ({ a = 1, b = 2 } == { a = 1, b = 2 })
         , test "records not equal" <| \() -> Expect.equal True ({ a = 1, b = 2 } /= { a = 1, b = 3 })
+        ]
+
+
+maybeRecordTests : Test
+maybeRecordTests =
+    describe "Maybe record equality"
+        [ test "Just record /= Nothing" <|
+            \() ->
+                let
+                    x = Just { name = "foo" }
+                in
+                Expect.equal True (x /= Nothing)
+        , test "Just record == Nothing is False" <|
+            \() ->
+                Expect.equal False (Just { name = "foo" } == Nothing)
+        , test "Nothing /= Just record" <|
+            \() ->
+                Expect.equal True (Nothing /= Just { name = "bar" })
+        , test "Just record == Just same record" <|
+            \() ->
+                Expect.equal True (Just { name = "foo" } == Just { name = "foo" })
+        , test "Just record /= Just different record" <|
+            \() ->
+                Expect.equal True (Just { name = "foo" } /= Just { name = "bar" })
+        , test "Nothing == Nothing for Maybe record" <|
+            \() ->
+                let
+                    a : Maybe { name : String }
+                    a = Nothing
+
+                    b : Maybe { name : String }
+                    b = Nothing
+                in
+                Expect.equal True (a == b)
+        , test "Just nested record /= Nothing" <|
+            \() ->
+                Expect.equal True (Just { outer = { inner = 1 } } /= Nothing)
+        , test "Just int /= Nothing" <|
+            \() ->
+                Expect.equal True (Just 5 /= Nothing)
+        , test "Just list /= Nothing" <|
+            \() ->
+                Expect.equal True (Just [1, 2, 3] /= Nothing)
+        , test "Just record with list /= Nothing" <|
+            \() ->
+                Expect.equal True (Just { items = [1, 2] } /= Nothing)
         ]
 
 

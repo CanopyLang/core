@@ -14,8 +14,27 @@ module FFI exposing
 
 {-| Core types and functions for FFI runtime validation.
 
-The FFI system ensures type safety at the boundary between Canopy and JavaScript.
-Every FFI call returns a `Validated` value that has been checked at runtime.
+When Canopy code calls JavaScript through FFI, there is no compile-time
+guarantee that the JavaScript side returns the correct type. This module
+provides `Validated`, a type that wraps FFI return values with runtime type
+evidence. The compiler generates validation calls automatically for all FFI
+function returns, so you typically interact with this module only when writing
+custom FFI bindings or handling validation errors explicitly.
+
+    import FFI exposing (Validated(..))
+
+    -- A validated FFI result can be pattern-matched directly
+    case someFFICall arg of
+        Valid value ->
+            doSomethingWith value
+
+        Invalid err ->
+            handleError err
+
+    -- Or converted to familiar types
+    someFFICall arg
+        |> FFI.toResult
+        |> Result.withDefault fallback
 
 # Types
 @docs FFIError, Validated, ValidatedTask
@@ -68,17 +87,26 @@ type Validated a
 
 {-| A validated Task for async FFI operations.
 
-Combines FFI validation with the Task error handling model.
+Combines FFI validation with the Task error handling model. An FFI function
+that returns a `Task x a` will produce a `ValidatedTask x a` at the
+boundary, meaning the Task's success value has been runtime-checked while
+the error type `x` passes through unchanged.
+
+    -- A typical validated async FFI call
+    fetchData : ValidatedTask Http.Error String
 -}
 type alias ValidatedTask x a =
     Validated (Result x a)
 
 
-{-| Wrap a value as validated.
+{-| Wrap a value as validated without performing any checks.
 
-Use this when you have a value that you know is valid.
+Use this when you have a Canopy-side value that is already known to be the
+correct type (e.g., a literal or a value constructed entirely in Canopy code)
+and you need to pass it into a pipeline that expects `Validated`.
 
     wrap 42 == Valid 42
+    wrap "hello" == Valid "hello"
 
 -}
 wrap : a -> Validated a
@@ -107,8 +135,13 @@ unwrap validated =
 {-| Validate a value using a validator function.
 
 The validator should return `Nothing` on success, or `Just FFIError` on failure.
+This is the primary entry point for applying runtime type checks to values
+received from JavaScript. The compiler generates these calls automatically,
+but you can also use it manually when writing custom FFI bindings.
 
     validate intValidator someJsValue
+    -- Valid someJsValue   (if the value is an Int)
+    -- Invalid (TypeMismatch ...)   (if it is not)
 
 -}
 validate : (a -> Maybe FFIError) -> a -> Validated a
@@ -121,7 +154,13 @@ validate validator value =
             Invalid err
 
 
-{-| Validate an async Task result.
+{-| Validate the success value inside an async Task result.
+
+This applies a validator to the `Ok` branch of a `ValidatedTask`. If the
+outer `Validated` wrapper is already `Invalid`, or the inner `Result` is
+`Err`, the validator is not applied. This is useful for FFI functions that
+return Tasks where the success value needs runtime type checking but the
+error value does not.
 
     validateTask intValidator someJsTask
 
@@ -146,7 +185,11 @@ validateTask validator validatedResult =
                             Invalid err
 
 
-{-| Transform the value inside a Validated wrapper.
+{-| Transform the value inside a `Validated` wrapper.
+
+If the value is `Valid`, the function is applied. If it is `Invalid`, the
+error passes through unchanged. This is analogous to `Maybe.map` and
+`Result.map`.
 
     mapValidated ((+) 1) (Valid 41) == Valid 42
     mapValidated ((+) 1) (Invalid err) == Invalid err
@@ -162,10 +205,21 @@ mapValidated f validated =
             Invalid err
 
 
-{-| Chain validated computations.
+{-| Chain validated computations, short-circuiting on the first error.
 
-    andThenValidated parseNumber (Valid "42")
-    -- might return Valid 42 or Invalid (ValidationFailed ...)
+If the input is `Valid`, the function is applied and its result becomes the
+new `Validated` value. If the input is `Invalid`, the error propagates
+without calling the function. This is useful for multi-step validation
+pipelines where each step depends on the previous one succeeding.
+
+    Valid "42"
+        |> andThenValidated parseNumber
+    -- Valid 42 (if parseNumber succeeds)
+    -- Invalid (ValidationFailed ...) (if parseNumber fails)
+
+    Invalid someError
+        |> andThenValidated parseNumber
+    -- Invalid someError (function is never called)
 
 -}
 andThenValidated : (a -> Validated b) -> Validated a -> Validated b
@@ -178,10 +232,18 @@ andThenValidated f validated =
             Invalid err
 
 
-{-| Convert a Validated to a Result.
+{-| Convert a `Validated` to a `Result`.
+
+This is useful when you want to handle FFI validation errors using the
+standard `Result` API (e.g., `Result.map`, `Result.andThen`, `Result.withDefault`).
 
     toResult (Valid 42) == Ok 42
     toResult (Invalid err) == Err err
+
+    -- Practical usage: provide a fallback for FFI errors
+    someFFICall arg
+        |> toResult
+        |> Result.withDefault defaultValue
 
 -}
 toResult : Validated a -> Result FFIError a
@@ -194,7 +256,11 @@ toResult validated =
             Err err
 
 
-{-| Convert a Result to a Validated.
+{-| Convert a `Result FFIError a` to a `Validated a`.
+
+This is the inverse of `toResult`. Use it when you have error-handling logic
+that produces `Result FFIError a` and you need to feed it back into a
+validation pipeline.
 
     fromResult (Ok 42) == Valid 42
     fromResult (Err err) == Invalid err

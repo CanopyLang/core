@@ -3,7 +3,7 @@
 // The actual implementations live in runtime.js as compiler infrastructure
 // (prefixed with _Basics_). This FFI file re-exports them so that
 // Basics.can can use the standard foreign import mechanism instead of
-// Elm.Kernel.Basics references.
+// Canopy.Kernel.Basics references.
 //
 // Imported in Basics.can via:
 //   foreign import javascript "external/basics.js" as BasicsFFI
