@@ -6,7 +6,8 @@ import List exposing ((::))
 import Maybe exposing (Maybe(..))
 import String exposing (String)
 import Test exposing (..)
-import Fuzz exposing (Fuzzer, intRange, map2)
+import Fuzz exposing (Fuzzer, intRange)
+import Fuzz
 import Expect
 
 
@@ -22,7 +23,7 @@ fuzz2Unpack fn ( a, b ) =
 
 fuzz2 : Fuzzer a -> Fuzzer b -> String -> (a -> b -> Expect.Expectation) -> Test
 fuzz2 fa fb desc fn =
-    fuzz (map2 fuzz2PairUp fa fb) desc (fuzz2Unpack fn)
+    fuzz (Fuzz.map2 fuzz2PairUp fa fb) desc (fuzz2Unpack fn)
 
 
 main : Test
@@ -1086,5 +1087,89 @@ extrasTests =
                     append left right
                         |> length
                         |> Expect.equal 1154
+            ]
+        , describe "filterMap"
+            [ test "keeps Justs from predicate" <|
+                \() ->
+                    filterMap (\x -> if modBy 2 x == 0 then Just (x * 10) else Nothing) (fromList [ 1, 2, 3, 4 ])
+                        |> Expect.equal (fromList [ 20, 40 ])
+            , test "all Nothing gives empty" <|
+                \() ->
+                    filterMap (\_ -> Nothing) (fromList [ 1, 2, 3 ])
+                        |> Expect.equal empty
+            , test "all Just preserves all" <|
+                \() ->
+                    filterMap Just (fromList [ 1, 2, 3 ])
+                        |> Expect.equal (fromList [ 1, 2, 3 ])
+            ]
+        , describe "sliceFrom"
+            [ test "sliceFrom middle" <|
+                \() ->
+                    sliceFrom 2 (fromList [ 0, 1, 2, 3, 4 ])
+                        |> Expect.equal (fromList [ 2, 3, 4 ])
+            , test "sliceFrom 0 returns full array" <|
+                \() ->
+                    sliceFrom 0 (fromList [ 0, 1, 2, 3, 4 ])
+                        |> Expect.equal (fromList [ 0, 1, 2, 3, 4 ])
+            , test "sliceFrom beyond length returns empty" <|
+                \() ->
+                    sliceFrom 10 (fromList [ 0, 1, 2, 3, 4 ])
+                        |> Expect.equal empty
+            ]
+        , describe "sliceUntil"
+            [ test "sliceUntil 3" <|
+                \() ->
+                    sliceUntil 3 (fromList [ 0, 1, 2, 3, 4 ])
+                        |> Expect.equal (fromList [ 0, 1, 2 ])
+            , test "sliceUntil 0 returns empty" <|
+                \() ->
+                    sliceUntil 0 (fromList [ 0, 1, 2, 3, 4 ])
+                        |> Expect.equal empty
+            , test "sliceUntil beyond length returns full array" <|
+                \() ->
+                    sliceUntil 10 (fromList [ 0, 1, 2, 3, 4 ])
+                        |> Expect.equal (fromList [ 0, 1, 2, 3, 4 ])
+            ]
+        , describe "splitAt"
+            [ test "splitAt middle" <|
+                \() ->
+                    splitAt 2 (fromList [ 1, 2, 3, 4 ])
+                        |> Expect.equal ( fromList [ 1, 2 ], fromList [ 3, 4 ] )
+            , test "splitAt 0" <|
+                \() ->
+                    splitAt 0 (fromList [ 1, 2, 3, 4 ])
+                        |> Expect.equal ( empty, fromList [ 1, 2, 3, 4 ] )
+            , test "splitAt end" <|
+                \() ->
+                    splitAt 4 (fromList [ 1, 2, 3, 4 ])
+                        |> Expect.equal ( fromList [ 1, 2, 3, 4 ], empty )
+            ]
+        , describe "map2"
+            [ test "map2 addition" <|
+                \() ->
+                    map2 (+) (fromList [ 1, 2, 3 ]) (fromList [ 10, 20, 30 ])
+                        |> Expect.equal (fromList [ 11, 22, 33 ])
+            , test "map2 different lengths" <|
+                \() ->
+                    map2 (+) (fromList [ 1, 2, 3 ]) (fromList [ 10, 20 ])
+                        |> Expect.equal (fromList [ 11, 22 ])
+            , test "map2 empty" <|
+                \() ->
+                    map2 (+) empty (fromList [ 10, 20, 30 ])
+                        |> Expect.equal empty
+            ]
+        , describe "zip"
+            [ test "zip equal lengths" <|
+                \() ->
+                    zip (fromList [ 1, 2 ]) (fromList [ "a", "b" ])
+                        |> Expect.equal (fromList [ ( 1, "a" ), ( 2, "b" ) ])
+            , test "zip different lengths" <|
+                \() ->
+                    zip (fromList [ 1, 2, 3 ]) (fromList [ "a", "b" ])
+                        |> Expect.equal (fromList [ ( 1, "a" ), ( 2, "b" ) ])
+            , test "zip empty" <|
+                \() ->
+                    zip empty (fromList [ "a", "b" ])
+                        |> Expect.equal empty
             ]
         ]

@@ -166,11 +166,175 @@ tests =
           \() -> Expect.equal False (Maybe.isJust Nothing)
       ]
 
+    , describe "isNothing Tests"
+      [ test "isNothing on Nothing" <|
+          \() -> Expect.equal True (Maybe.isNothing Nothing)
+      , test "isNothing on Just" <|
+          \() -> Expect.equal False (Maybe.isNothing (Just 42))
+      , test "isNothing on Just with string" <|
+          \() -> Expect.equal False (Maybe.isNothing (Just "hello"))
+      ]
+
     , describe "destruct Tests"
       [ test "destruct on Just" <|
           \() -> Expect.equal 10 (Maybe.destruct 0 (\x -> x * 2) (Just 5))
       , test "destruct on Nothing" <|
           \() -> Expect.equal 0 (Maybe.destruct 0 (\x -> x * 2) Nothing)
+      ]
+
+    , describe "join Tests"
+      [ test "Just (Just x) flattens to Just x" <|
+          \() -> Expect.equal (Just 1) (Maybe.join (Just (Just 1)))
+      , test "Just Nothing flattens to Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.join (Just Nothing))
+      , test "Nothing flattens to Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.join Nothing)
+      , test "Just (Just string)" <|
+          \() -> Expect.equal (Just "hi") (Maybe.join (Just (Just "hi")))
+      ]
+
+    , describe "filter Tests"
+      [ test "predicate passes keeps value" <|
+          \() -> Expect.equal (Just 5) (Maybe.filter (\x -> x > 3) (Just 5))
+      , test "predicate fails returns Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.filter (\x -> x > 3) (Just 1))
+      , test "Nothing returns Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.filter (\x -> x > 3) Nothing)
+      , test "filter with equality predicate" <|
+          \() -> Expect.equal (Just 0) (Maybe.filter (\x -> x == 0) (Just 0))
+      , test "filter boundary case" <|
+          \() -> Expect.equal Nothing (Maybe.filter (\x -> x > 5) (Just 5))
+      ]
+
+    , describe "toList Tests"
+      [ test "Just x becomes singleton list" <|
+          \() -> Expect.equal [1] (Maybe.toList (Just 1))
+      , test "Nothing becomes empty list" <|
+          \() -> Expect.equal [] (Maybe.toList Nothing)
+      , test "Just with string" <|
+          \() -> Expect.equal ["hello"] (Maybe.toList (Just "hello"))
+      ]
+
+    , describe "andMap Tests"
+      [ test "Just function applied to Just value" <|
+          \() -> Expect.equal (Just 3) (Maybe.andMap (Just (\x -> x + 1)) (Just 2))
+      , test "Nothing function with Just value" <|
+          \() -> Expect.equal Nothing (Maybe.andMap Nothing (Just 2))
+      , test "Just function with Nothing value" <|
+          \() -> Expect.equal Nothing (Maybe.andMap (Just (\x -> x + 1)) Nothing)
+      , test "Nothing function with Nothing value" <|
+          \() -> Expect.equal Nothing (Maybe.andMap Nothing Nothing)
+      , test "andMap with string function" <|
+          \() -> Expect.equal (Just "hi!") (Maybe.andMap (Just (\s -> s ++ "!")) (Just "hi"))
+      ]
+
+    , describe "or Tests"
+      [ test "first Just wins" <|
+          \() -> Expect.equal (Just 1) (Maybe.or (Just 1) (Just 2))
+      , test "Nothing falls through to second" <|
+          \() -> Expect.equal (Just 2) (Maybe.or Nothing (Just 2))
+      , test "first Just with Nothing second" <|
+          \() -> Expect.equal (Just 1) (Maybe.or (Just 1) Nothing)
+      , test "both Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.or Nothing Nothing)
+      ]
+
+    , describe "orElse Tests"
+      [ test "primary Just ignores fallback" <|
+          \() -> Expect.equal (Just 2) (Maybe.orElse (Just 1) (Just 2))
+      , test "primary Nothing uses fallback" <|
+          \() -> Expect.equal (Just 1) (Maybe.orElse (Just 1) Nothing)
+      , test "both Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.orElse Nothing Nothing)
+      , test "fallback Nothing with Just primary" <|
+          \() -> Expect.equal (Just 5) (Maybe.orElse Nothing (Just 5))
+      ]
+
+    , describe "orList Tests"
+      [ test "first Just from list" <|
+          \() -> Expect.equal (Just 1) (Maybe.orList [Nothing, Just 1, Just 2])
+      , test "all Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.orList [Nothing, Nothing])
+      , test "empty list" <|
+          \() -> Expect.equal Nothing (Maybe.orList [])
+      , test "first element is Just" <|
+          \() -> Expect.equal (Just 5) (Maybe.orList [Just 5, Nothing, Just 10])
+      ]
+
+    , describe "withDefaultLazy Tests"
+      [ test "Just value ignores thunk" <|
+          \() -> Expect.equal 1 (Maybe.withDefaultLazy (\() -> 99) (Just 1))
+      , test "Nothing evaluates thunk" <|
+          \() -> Expect.equal 99 (Maybe.withDefaultLazy (\() -> 99) Nothing)
+      , test "thunk computes value" <|
+          \() -> Expect.equal 42 (Maybe.withDefaultLazy (\() -> 6 * 7) Nothing)
+      ]
+
+    , describe "orLazy Tests"
+      [ test "Just value ignores thunk" <|
+          \() -> Expect.equal (Just 1) (Maybe.orLazy (\() -> Just 99) (Just 1))
+      , test "Nothing evaluates thunk" <|
+          \() -> Expect.equal (Just 99) (Maybe.orLazy (\() -> Just 99) Nothing)
+      , test "thunk returns Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.orLazy (\() -> Nothing) Nothing)
+      ]
+
+    , describe "values Tests"
+      [ test "extract Justs from mixed list" <|
+          \() -> Expect.equal [1, 2] (Maybe.values [Just 1, Nothing, Just 2])
+      , test "all Nothing" <|
+          \() -> Expect.equal [] (Maybe.values [Nothing, Nothing])
+      , test "empty list" <|
+          \() -> Expect.equal [] (Maybe.values [])
+      , test "all Just" <|
+          \() -> Expect.equal [1, 2, 3] (Maybe.values [Just 1, Just 2, Just 3])
+      ]
+
+    , describe "combine Tests"
+      [ test "all Just produces Just list" <|
+          \() -> Expect.equal (Just [1, 2, 3]) (Maybe.combine [Just 1, Just 2, Just 3])
+      , test "any Nothing produces Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.combine [Just 1, Nothing, Just 3])
+      , test "empty list produces Just empty" <|
+          \() -> Expect.equal (Just []) (Maybe.combine [])
+      , test "single Just" <|
+          \() -> Expect.equal (Just [5]) (Maybe.combine [Just 5])
+      , test "single Nothing" <|
+          \() -> Expect.equal Nothing (Maybe.combine [Nothing])
+      ]
+
+    , describe "traverse Tests"
+      [ test "all succeed" <|
+          \() ->
+            Expect.equal
+              (Just [2, 4, 6])
+              (Maybe.traverse (\x -> Just (x * 2)) [1, 2, 3])
+      , test "one fails" <|
+          \() ->
+            Expect.equal
+              Nothing
+              (Maybe.traverse (\x -> if x > 2 then Nothing else Just x) [1, 2, 3])
+      , test "empty list" <|
+          \() ->
+            Expect.equal
+              (Just [])
+              (Maybe.traverse (\x -> Just x) [])
+      , test "all fail" <|
+          \() ->
+            Expect.equal
+              Nothing
+              (Maybe.traverse (\_ -> Nothing) [1, 2, 3])
+      ]
+
+    , describe "cons Tests"
+      [ test "prepend to Just list" <|
+          \() -> Expect.equal [1, 2, 3] (Maybe.cons 1 (Just [2, 3]))
+      , test "prepend to Nothing" <|
+          \() -> Expect.equal [1] (Maybe.cons 1 Nothing)
+      , test "prepend to Just empty list" <|
+          \() -> Expect.equal [5] (Maybe.cons 5 (Just []))
+      , test "prepend string" <|
+          \() -> Expect.equal ["a", "b"] (Maybe.cons "a" (Just ["b"]))
       ]
 
     , describe "Chaining Maybes Tests"

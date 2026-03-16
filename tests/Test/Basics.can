@@ -266,6 +266,14 @@ tests =
                 , test "clamp below range" <| \() -> Expect.equal 10 (clamp 10 20 5)
                 , test "clamp above range" <| \() -> Expect.equal 20 (clamp 10 20 25)
                 ]
+        safeIntegerTests =
+            describe "Safe Integer Tests"
+                [ test "maxSafeInteger value" <| \() -> Expect.equal 9007199254740991 maxSafeInteger
+                , test "maxSafeInteger is positive" <| \() -> Expect.equal True (maxSafeInteger > 0)
+                , test "isSafeInteger 42" <| \() -> Expect.equal True (isSafeInteger 42)
+                , test "isSafeInteger 0" <| \() -> Expect.equal True (isSafeInteger 0)
+                , test "isSafeInteger -42" <| \() -> Expect.equal True (isSafeInteger -42)
+                ]
     in
         describe "Basics"
             [ comparison
@@ -277,4 +285,5 @@ tests =
             , miscTests
             , higherOrderTests
             , edgeCaseTests
+            , safeIntegerTests
             ]

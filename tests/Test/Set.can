@@ -38,6 +38,12 @@ tests =
         , describe "toList" toListTests
         , describe "fromList" fromListTests
         , describe "removeStress" removeStressTests
+        , describe "toggle" toggleTests
+        , describe "any" anyTests
+        , describe "all" allTests
+        , describe "concatMap" concatMapTests
+        , describe "symmetricDifference" symmetricDifferenceTests
+        , describe "unionMany" unionManyTests
         ]
 
 
@@ -362,4 +368,85 @@ removeStressTests =
                 smaller = List.foldl Set.remove big (List.range 1 25)
             in
             Expect.equal (List.range 26 50) (Set.toList smaller)
+    ]
+
+
+toggleTests : List Test
+toggleTests =
+    [ test "toggle into empty set creates singleton" <|
+        \() -> Expect.equal (Set.singleton 42) (Set.toggle 42 Set.empty)
+    , test "toggle existing element removes it" <|
+        \() -> Expect.equal Set.empty (Set.toggle 42 (Set.singleton 42))
+    , test "toggle absent element adds it" <|
+        \() -> Expect.equal (Set.fromList [ 1, 2, 3, 5 ]) (Set.toggle 5 (Set.fromList [ 1, 2, 3 ]))
+    , test "toggle present element removes it from set" <|
+        \() -> Expect.equal (Set.fromList [ 1, 3 ]) (Set.toggle 2 (Set.fromList [ 1, 2, 3 ]))
+    ]
+
+
+anyTests : List Test
+anyTests =
+    [ test "returns False when no element satisfies predicate" <|
+        \() -> Expect.equal False (Set.any (\x -> x > 10) (Set.fromList [ 1, 2, 3 ]))
+    , test "returns True when at least one element satisfies predicate" <|
+        \() -> Expect.equal True (Set.any (\x -> x > 2) (Set.fromList [ 1, 2, 3 ]))
+    , test "returns False for empty set" <|
+        \() -> Expect.equal False (Set.any (\x -> x > 0) Set.empty)
+    ]
+
+
+allTests : List Test
+allTests =
+    [ test "returns True when all elements satisfy predicate" <|
+        \() -> Expect.equal True (Set.all (\x -> x > 0) (Set.fromList [ 1, 2, 3 ]))
+    , test "returns False when not all elements satisfy predicate" <|
+        \() -> Expect.equal False (Set.all (\x -> x > 2) (Set.fromList [ 1, 2, 3 ]))
+    , test "returns True for empty set" <|
+        \() -> Expect.equal True (Set.all (\x -> x > 0) Set.empty)
+    ]
+
+
+concatMapTests : List Test
+concatMapTests =
+    [ test "flatMaps function over set elements" <|
+        \() ->
+            Expect.equal
+                (Set.fromList [ 1, 2, 10, 20 ])
+                (Set.concatMap (\x -> Set.fromList [ x, x * 10 ]) (Set.fromList [ 1, 2 ]))
+    , test "returns empty set when applied to empty set" <|
+        \() -> Expect.equal Set.empty (Set.concatMap (\x -> Set.fromList [ x, x * 10 ]) Set.empty)
+    ]
+
+
+symmetricDifferenceTests : List Test
+symmetricDifferenceTests =
+    [ test "returns elements in either but not both" <|
+        \() ->
+            Expect.equal
+                (Set.fromList [ 1, 4 ])
+                (Set.symmetricDifference (Set.fromList [ 1, 2, 3 ]) (Set.fromList [ 2, 3, 4 ]))
+    , test "returns empty set for identical sets" <|
+        \() ->
+            Expect.equal
+                Set.empty
+                (Set.symmetricDifference (Set.fromList [ 1, 2 ]) (Set.fromList [ 1, 2 ]))
+    , test "returns first set when second is empty" <|
+        \() ->
+            Expect.equal
+                (Set.fromList [ 1, 2 ])
+                (Set.symmetricDifference (Set.fromList [ 1, 2 ]) Set.empty)
+    ]
+
+
+unionManyTests : List Test
+unionManyTests =
+    [ test "unions a list of sets" <|
+        \() ->
+            Expect.equal
+                (Set.fromList [ 1, 2, 3, 4 ])
+                (Set.unionMany [ Set.fromList [ 1, 2 ], Set.fromList [ 2, 3 ], Set.fromList [ 3, 4 ] ])
+    , test "returns empty set for empty list" <|
+        \() -> Expect.equal Set.empty (Set.unionMany [])
+    , test "returns singleton for single-element list" <|
+        \() -> Expect.equal (Set.singleton 1) (Set.unionMany [ Set.singleton 1 ])
     ]

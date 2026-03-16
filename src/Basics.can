@@ -11,6 +11,7 @@ module Basics exposing
   , degrees, radians, turns
   , toPolar, fromPolar
   , isNaN, isInfinite
+  , maxSafeInteger, isSafeInteger
   , identity, always, (<|), (|>), (<<), (>>), Never, never
   )
 
@@ -53,6 +54,9 @@ things.
 
 # Floating Point Checks
 @docs isNaN, isInfinite
+
+# Safe Integer Checks
+@docs maxSafeInteger, isSafeInteger
 
 # Function Helpers
 @docs identity, always, (<|), (|>), (<<), (>>), Never, never
@@ -826,6 +830,32 @@ Notice that NaN is not infinite! For float `n` to be finite implies that
 isInfinite : Float -> Bool
 isInfinite =
   BasicsFFI.isInfinite
+
+
+
+-- SAFE INTEGER CHECKS
+
+
+{-| The maximum safe integer in JavaScript: 2^53 - 1 = 9007199254740991.
+Values beyond this range may lose precision in floating-point representation.
+
+    maxSafeInteger == 9007199254740991
+-}
+maxSafeInteger : Int
+maxSafeInteger =
+  BasicsFFI.maxSafeInteger
+
+
+{-| Check if an integer is within the safe range for JavaScript numbers.
+A safe integer is one that can be exactly represented as an IEEE-754 double.
+
+    isSafeInteger 42 == True
+    isSafeInteger 9007199254740991 == True
+    isSafeInteger 9007199254740992 == False
+-}
+isSafeInteger : Int -> Bool
+isSafeInteger =
+  BasicsFFI.isSafeInteger
 
 
 

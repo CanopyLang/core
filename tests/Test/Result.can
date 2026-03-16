@@ -104,6 +104,107 @@ tests =
                 [ test "Ok is ok" <| \() -> Expect.equal True (Result.isOk (Ok 42))
                 , test "Err is not ok" <| \() -> Expect.equal False (Result.isOk (Err "e"))
                 ]
+
+        isErrTests =
+            describe "isErr"
+                [ test "Err is err" <| \() -> Expect.equal True (Result.isErr (Err "e"))
+                , test "Ok is not err" <| \() -> Expect.equal False (Result.isErr (Ok 42))
+                , test "Err with int" <| \() -> Expect.equal True (Result.isErr (Err 0))
+                ]
+
+        mapBothTests =
+            describe "mapBoth"
+                [ test "maps Ok side" <| \() -> Expect.equal (Ok 3) (Result.mapBoth String.length ((+) 1) (Ok 2))
+                , test "maps Err side" <| \() -> Expect.equal (Err 5) (Result.mapBoth String.length ((+) 1) (Err "error"))
+                , test "maps Ok with identity" <| \() -> Expect.equal (Ok 42) (Result.mapBoth String.length (\x -> x) (Ok 42))
+                , test "maps Err with toString" <| \() -> Expect.equal (Err "hi") (Result.mapBoth (\x -> x) ((+) 1) (Err "hi"))
+                ]
+
+        mergeTests =
+            describe "merge"
+                [ test "merge Ok" <| \() -> Expect.equal 1 (Result.merge (Ok 1))
+                , test "merge Err" <| \() -> Expect.equal 2 (Result.merge (Err 2))
+                , test "merge Ok string" <| \() -> Expect.equal "hello" (Result.merge (Ok "hello"))
+                , test "merge Err string" <| \() -> Expect.equal "error" (Result.merge (Err "error"))
+                ]
+
+        partitionTests =
+            describe "partition"
+                [ test "mixed list" <| \() -> Expect.equal (["x"], [1, 2]) (Result.partition [Ok 1, Err "x", Ok 2])
+                , test "all Ok" <| \() -> Expect.equal ([], [1, 2, 3]) (Result.partition [Ok 1, Ok 2, Ok 3])
+                , test "all Err" <| \() -> Expect.equal (["a", "b"], []) (Result.partition [Err "a", Err "b"])
+                , test "empty list" <| \() -> Expect.equal ([], []) (Result.partition [])
+                ]
+
+        combineTests =
+            describe "combine"
+                [ test "all Ok" <| \() -> Expect.equal (Ok [1, 2, 3]) (Result.combine [Ok 1, Ok 2, Ok 3])
+                , test "first Err wins" <| \() -> Expect.equal (Err "x") (Result.combine [Ok 1, Err "x", Err "y"])
+                , test "single Err" <| \() -> Expect.equal (Err "x") (Result.combine [Err "x"])
+                , test "empty list" <| \() -> Expect.equal (Ok []) (Result.combine [])
+                ]
+
+        combineMapTests =
+            describe "combineMap"
+                [ test "all succeed" <| \() -> Expect.equal (Ok [2, 4, 6]) (Result.combineMap (\n -> Ok (n * 2)) [1, 2, 3])
+                , test "one fails" <| \() -> Expect.equal (Err "odd") (Result.combineMap (\n -> if modBy 2 n == 0 then Ok n else Err "odd") [2, 3, 4])
+                , test "empty list" <| \() -> Expect.equal (Ok []) (Result.combineMap (\n -> Ok n) [])
+                , test "all fail" <| \() -> Expect.equal (Err "fail") (Result.combineMap (\_ -> Err "fail") [1, 2])
+                ]
+
+        andMapTests =
+            describe "andMap"
+                [ test "apply Ok function to Ok value" <| \() -> Expect.equal (Ok 3) (Result.andMap (Ok ((+) 1)) (Ok 2))
+                , test "Err function" <| \() -> Expect.equal (Err "x") (Result.andMap (Err "x") (Ok 2))
+                , test "Err value" <| \() -> Expect.equal (Err "y") (Result.andMap (Ok ((+) 1)) (Err "y"))
+                , test "both Err returns first" <| \() -> Expect.equal (Err "x") (Result.andMap (Err "x") (Err "y"))
+                ]
+
+        orTests =
+            describe "or"
+                [ test "first Ok wins" <| \() -> Expect.equal (Ok 1) (Result.or (Ok 1) (Ok 2))
+                , test "first Err, second Ok" <| \() -> Expect.equal (Ok 2) (Result.or (Err "x") (Ok 2))
+                , test "first Ok, second Err" <| \() -> Expect.equal (Ok 1) (Result.or (Ok 1) (Err "y"))
+                , test "both Err returns second" <| \() -> Expect.equal (Err "y") (Result.or (Err "x") (Err "y"))
+                ]
+
+        orElseTests =
+            describe "orElse"
+                [ test "primary Ok ignores fallback" <| \() -> Expect.equal (Ok 1) (Result.orElse (Ok 2) (Ok 1))
+                , test "primary Err uses fallback Ok" <| \() -> Expect.equal (Ok 2) (Result.orElse (Ok 2) (Err "x"))
+                , test "primary Err uses fallback Err" <| \() -> Expect.equal (Err "y") (Result.orElse (Err "y") (Err "x"))
+                , test "pipeline style" <| \() -> Expect.equal (Ok 2) (Err "x" |> Result.orElse (Ok 2))
+                ]
+
+        orLazyTests =
+            describe "orLazy"
+                [ test "Ok skips fallback" <| \() -> Expect.equal (Ok 1) (Result.orLazy (\() -> Ok 99) (Ok 1))
+                , test "Err evaluates fallback" <| \() -> Expect.equal (Ok 2) (Result.orLazy (\() -> Ok 2) (Err "x"))
+                , test "Err with Err fallback" <| \() -> Expect.equal (Err "y") (Result.orLazy (\() -> Err "y") (Err "x"))
+                ]
+
+        errorTests =
+            describe "error"
+                [ test "Err returns Just" <| \() -> Expect.equal (Just "x") (Result.error (Err "x"))
+                , test "Ok returns Nothing" <| \() -> Expect.equal Nothing (Result.error (Ok 42))
+                , test "Err with int" <| \() -> Expect.equal (Just 5) (Result.error (Err 5))
+                ]
+
+        joinTests =
+            describe "join"
+                [ test "Ok Ok flattens" <| \() -> Expect.equal (Ok 1) (Result.join (Ok (Ok 1)))
+                , test "Ok Err flattens" <| \() -> Expect.equal (Err "x") (Result.join (Ok (Err "x")))
+                , test "Err stays" <| \() -> Expect.equal (Err "y") (Result.join (Err "y"))
+                ]
+
+        filterTests =
+            describe "filter"
+                [ test "predicate passes" <| \() -> Expect.equal (Ok 4) (Result.filter (\n -> modBy 2 n == 0) "not even" (Ok 4))
+                , test "predicate fails" <| \() -> Expect.equal (Err "not even") (Result.filter (\n -> modBy 2 n == 0) "not even" (Ok 3))
+                , test "Err passes through" <| \() -> Expect.equal (Err "x") (Result.filter (\n -> modBy 2 n == 0) "not even" (Err "x"))
+                , test "filter with string predicate" <| \() -> Expect.equal (Ok "hello") (Result.filter (\s -> String.length s > 0) "empty" (Ok "hello"))
+                , test "filter fails with string" <| \() -> Expect.equal (Err "empty") (Result.filter (\s -> String.length s > 0) "empty" (Ok ""))
+                ]
     in
         describe "Result Tests"
             [ mapTests
@@ -114,4 +215,17 @@ tests =
             , mapErrorTests
             , fromMaybeTests
             , isOkTests
+            , isErrTests
+            , mapBothTests
+            , mergeTests
+            , partitionTests
+            , combineTests
+            , combineMapTests
+            , andMapTests
+            , orTests
+            , orElseTests
+            , orLazyTests
+            , errorTests
+            , joinTests
+            , filterTests
             ]

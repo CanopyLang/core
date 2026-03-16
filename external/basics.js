@@ -235,3 +235,20 @@ var or = _Basics_or;
  * @name xor
  */
 var xor = _Basics_xor;
+
+
+// -- SAFE INTEGER CHECKS --
+
+/**
+ * The maximum safe integer in JavaScript (2^53 - 1).
+ * @canopy-type Int
+ * @name maxSafeInteger
+ */
+var maxSafeInteger = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Check if a number is a safe integer.
+ * @canopy-type Int -> Bool
+ * @name isSafeInteger
+ */
+var isSafeInteger = Number.isSafeInteger;

@@ -4,7 +4,16 @@ module Result exposing
   , map, map2, map3, map4, map5
   , andThen
   , toMaybe, fromMaybe, mapError
-  , isOk
+  , isOk, isErr
+  , mapBoth
+  , merge
+  , partition
+  , combine, combineMap
+  , andMap
+  , or, orElse, orLazy
+  , error
+  , join
+  , filter
   )
 
 {-| A `Result` is the result of a computation that may fail. This is a great
@@ -23,7 +32,7 @@ way to manage errors in Canopy.
 @docs withDefault, toMaybe, fromMaybe, mapError
 -}
 
-import Basics exposing ( Bool(..) )
+import Basics exposing ( Bool(..), (++) )
 import Maybe exposing ( Maybe(..) )
 
 
@@ -285,3 +294,266 @@ isOk result =
 
     Err _ ->
       False
+
+
+{-| Check if a result is an `Err`.
+
+    isErr (Ok 42)    == False
+    isErr (Err "no") == True
+-}
+isErr : Result x a -> Bool
+isErr result =
+  case result of
+    Ok _ ->
+      False
+
+    Err _ ->
+      True
+
+
+{-| Map over both the error and success values of a `Result`.
+
+    mapBoth String.toUpper String.toInt (Ok 1)      == Ok 1
+    mapBoth String.toUpper String.toInt (Err "bad")  == Err "BAD"
+-}
+mapBoth : (x -> y) -> (a -> b) -> Result x a -> Result y b
+mapBoth errFunc okFunc result =
+  case result of
+    Ok a ->
+      Ok (okFunc a)
+
+    Err x ->
+      Err (errFunc x)
+
+
+{-| Extract the value from a `Result` when both the `Ok` and `Err` branches
+contain the same type.
+
+    merge (Ok 1)  == 1
+    merge (Err 2) == 2
+-}
+merge : Result a a -> a
+merge result =
+  case result of
+    Ok a ->
+      a
+
+    Err a ->
+      a
+
+
+{-| Partition a list of `Result` values into a tuple of error values and
+success values.
+
+    partition [Ok 1, Err "x", Ok 2] == (["x"], [1, 2])
+-}
+partition : List (Result e a) -> (List e, List a)
+partition results =
+  partitionHelp results [] []
+
+
+partitionHelp : List (Result e a) -> List e -> List a -> (List e, List a)
+partitionHelp results errs oks =
+  case results of
+    [] ->
+      (reverseList errs, reverseList oks)
+
+    (Ok a) :: rest ->
+      partitionHelp rest errs ([a] ++ oks)
+
+    (Err e) :: rest ->
+      partitionHelp rest ([e] ++ errs) oks
+
+
+{-| Combine a list of results into a single result. If all values are `Ok`,
+returns `Ok` with the list of values. If any value is `Err`, returns the
+first `Err` encountered.
+
+    combine [Ok 1, Ok 2, Ok 3] == Ok [1, 2, 3]
+    combine [Ok 1, Err "x", Ok 3] == Err "x"
+-}
+combine : List (Result e a) -> Result e (List a)
+combine results =
+  combineHelp results []
+
+
+combineHelp : List (Result e a) -> List a -> Result e (List a)
+combineHelp results acc =
+  case results of
+    [] ->
+      Ok (reverseList acc)
+
+    (Ok a) :: rest ->
+      combineHelp rest ([a] ++ acc)
+
+    (Err e) :: _ ->
+      Err e
+
+
+{-| Map a function over a list and combine the results. If all mapped values
+are `Ok`, returns `Ok` with the list of values. If any mapped value is `Err`,
+returns the first `Err` encountered.
+
+    combineMap String.toInt ["1", "2", "3"] == Ok [1, 2, 3]
+    combineMap String.toInt ["1", "a", "3"] == Err "not a number"
+-}
+combineMap : (a -> Result e b) -> List a -> Result e (List b)
+combineMap f list =
+  combineMapHelp f list []
+
+
+combineMapHelp : (a -> Result e b) -> List a -> List b -> Result e (List b)
+combineMapHelp f list acc =
+  case list of
+    [] ->
+      Ok (reverseList acc)
+
+    x :: rest ->
+      case f x of
+        Ok b ->
+          combineMapHelp f rest ([b] ++ acc)
+
+        Err e ->
+          Err e
+
+
+{-| Applicative apply for `Result`. This allows you to incrementally apply
+functions to multiple `Result` values.
+
+    Ok identity |> andMap (Ok 1) == Ok 1
+    Err "x" |> andMap (Ok 1)     == Err "x"
+-}
+andMap : Result x (a -> b) -> Result x a -> Result x b
+andMap resultFunc resultVal =
+  case resultFunc of
+    Err x ->
+      Err x
+
+    Ok f ->
+      case resultVal of
+        Err x ->
+          Err x
+
+        Ok a ->
+          Ok (f a)
+
+
+{-| Return the first `Ok` value. If the first argument is `Ok`, return it;
+otherwise return the second argument.
+
+    or (Ok 1) (Ok 2)       == Ok 1
+    or (Err "x") (Ok 2)    == Ok 2
+    or (Ok 1) (Err "y")    == Ok 1
+    or (Err "x") (Err "y") == Err "y"
+-}
+or : Result x a -> Result x a -> Result x a
+or first second =
+  case first of
+    Ok _ ->
+      first
+
+    Err _ ->
+      second
+
+
+{-| Like `or`, but with flipped argument order for pipeline friendliness.
+The second argument is the primary value; the first is the fallback.
+
+    orElse (Ok 2) (Ok 1)       == Ok 1
+    orElse (Ok 2) (Err "x")    == Ok 2
+    orElse (Err "y") (Err "x") == Err "y"
+-}
+orElse : Result x a -> Result x a -> Result x a
+orElse fallback primary =
+  case primary of
+    Ok _ ->
+      primary
+
+    Err _ ->
+      fallback
+
+
+{-| Like `or`, but the fallback is lazy — only evaluated if the primary
+result is an `Err`.
+
+    orLazy (\() -> Ok 2) (Ok 1)    == Ok 1
+    orLazy (\() -> Ok 2) (Err "x") == Ok 2
+-}
+orLazy : (() -> Result x a) -> Result x a -> Result x a
+orLazy fallback primary =
+  case primary of
+    Ok _ ->
+      primary
+
+    Err _ ->
+      fallback ()
+
+
+{-| Extract the error from a `Result` as a `Maybe`. Returns `Just` the error
+if the result is `Err`, or `Nothing` if it is `Ok`.
+
+    error (Err "x") == Just "x"
+    error (Ok 1)    == Nothing
+-}
+error : Result x a -> Maybe x
+error result =
+  case result of
+    Ok _ ->
+      Nothing
+
+    Err x ->
+      Just x
+
+
+{-| Flatten a nested `Result`.
+
+    join (Ok (Ok 1))      == Ok 1
+    join (Ok (Err "x"))   == Err "x"
+    join (Err "y")        == Err "y"
+-}
+join : Result x (Result x a) -> Result x a
+join result =
+  case result of
+    Ok inner ->
+      inner
+
+    Err x ->
+      Err x
+
+
+{-| Filter an `Ok` value using a predicate. If the predicate returns `False`,
+the `Ok` is replaced with the given error value.
+
+    filter isEven "not even" (Ok 4)    == Ok 4
+    filter isEven "not even" (Ok 3)    == Err "not even"
+    filter isEven "not even" (Err "x") == Err "x"
+-}
+filter : (a -> Bool) -> x -> Result x a -> Result x a
+filter pred err result =
+  case result of
+    Err _ ->
+      result
+
+    Ok a ->
+      if pred a then
+        result
+      else
+        Err err
+
+
+-- HELPERS
+
+
+reverseList : List a -> List a
+reverseList list =
+  reverseListHelp list []
+
+
+reverseListHelp : List a -> List a -> List a
+reverseListHelp list acc =
+  case list of
+    [] ->
+      acc
+
+    x :: rest ->
+      reverseListHelp rest ([x] ++ acc)

@@ -5,6 +5,7 @@ module Set exposing
   , union, intersect, diff
   , toList, fromList
   , map, foldl, foldr, filter, partition
+  , toggle, any, all, concatMap, symmetricDifference, unionMany
   )
 
 {-| A set of unique values. The values can be any comparable type. This
@@ -33,7 +34,7 @@ Insert, remove, and query operations all take *O(log n)* time.
 
 -}
 
-import Basics exposing (Bool, Int)
+import Basics exposing (Bool(..), Int, (||), (&&))
 import Dict
 import List exposing ((::))
 import Maybe exposing (Maybe(..))
@@ -206,3 +207,64 @@ partition isGood (Set_elm_builtin dict) =
 partitionHelper : (comparable -> Bool) -> comparable -> () -> Bool
 partitionHelper isGood key _ =
   isGood key
+
+
+{-| Add a value if absent, remove it if present.
+-}
+toggle : comparable -> Set comparable -> Set comparable
+toggle value set =
+  if member value set then
+    remove value set
+  else
+    insert value set
+
+
+{-| Determine if any element satisfies the predicate.
+-}
+any : (comparable -> Bool) -> Set comparable -> Bool
+any pred (Set_elm_builtin dict) =
+    Dict.foldl (anyHelper pred) False dict
+
+
+anyHelper : (comparable -> Bool) -> comparable -> () -> Bool -> Bool
+anyHelper pred key _ acc =
+    acc || pred key
+
+
+{-| Determine if all elements satisfy the predicate.
+-}
+all : (comparable -> Bool) -> Set comparable -> Bool
+all pred (Set_elm_builtin dict) =
+    Dict.foldl (allHelper pred) True dict
+
+
+allHelper : (comparable -> Bool) -> comparable -> () -> Bool -> Bool
+allHelper pred key _ acc =
+    acc && pred key
+
+
+{-| Map a function onto a set and flatten the resulting sets into one.
+-}
+concatMap : (comparable -> Set comparable2) -> Set comparable -> Set comparable2
+concatMap fn set =
+    foldl (concatMapHelper fn) empty set
+
+
+concatMapHelper : (comparable -> Set comparable2) -> comparable -> Set comparable2 -> Set comparable2
+concatMapHelper fn key acc =
+    union (fn key) acc
+
+
+{-| Get the symmetric difference of two sets. Keeps values that appear in
+either set but not both.
+-}
+symmetricDifference : Set comparable -> Set comparable -> Set comparable
+symmetricDifference s1 s2 =
+    diff (union s1 s2) (intersect s1 s2)
+
+
+{-| Get the union of a list of sets.
+-}
+unionMany : List (Set comparable) -> Set comparable
+unionMany sets =
+    List.foldl union empty sets

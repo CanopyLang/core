@@ -2,6 +2,7 @@ module Tuple exposing
   ( pair
   , first, second
   , mapFirst, mapSecond, mapBoth
+  , swap, apply, sortWith
   )
 
 {-| Canopy has built-in syntax for tuples, so you can define 2D points like this:
@@ -36,7 +37,13 @@ info on this. (Picking appropriate data structures is super important in Canopy!
 # Map
 @docs mapFirst, mapSecond, mapBoth
 
+# Utilities
+@docs swap, apply, sortWith
+
 -}
+
+
+import Basics exposing (Order(..))
 
 
 
@@ -116,3 +123,42 @@ mapSecond func (x,y) =
 mapBoth : (a -> x) -> (b -> y) -> (a, b) -> (x, y)
 mapBoth funcA funcB (x,y) =
   ( funcA x, funcB y )
+
+
+
+-- UTILITIES
+
+
+{-| Swap the two elements of a tuple.
+
+    swap (1, 2) == (2, 1)
+    swap ("hello", 42) == (42, "hello")
+-}
+swap : (a, b) -> (b, a)
+swap (x, y) =
+  (y, x)
+
+
+{-| Apply a two-argument function to both elements of a tuple.
+
+    apply (+) (3, 4) == 7
+    apply max (10, 20) == 20
+-}
+apply : (a -> a -> b) -> (a, a) -> b
+apply fn (x, y) =
+  fn x y
+
+
+{-| Sort the two elements of a pair according to a comparator function.
+
+    sortWith compare (3, 1) == (1, 3)
+    sortWith compare (1, 3) == (1, 3)
+-}
+sortWith : (a -> a -> Order) -> (a, a) -> (a, a)
+sortWith cmp (x, y) =
+  case cmp x y of
+    GT ->
+      (y, x)
+
+    _ ->
+      (x, y)

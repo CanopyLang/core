@@ -75,4 +75,28 @@ tests =
             , test "negate and double" <|
                 \() -> Expect.equal ( -1, 20 ) (Tuple.mapBoth negate ((*) 2) ( 1, 10 ))
             ]
+        , describe "swap"
+            [ test "swap ints" <|
+                \() -> Expect.equal ( 2, 1 ) (Tuple.swap ( 1, 2 ))
+            , test "swap strings" <|
+                \() -> Expect.equal ( "b", "a" ) (Tuple.swap ( "a", "b" ))
+            , test "swap mixed types" <|
+                \() -> Expect.equal ( 42, True ) (Tuple.swap ( True, 42 ))
+            ]
+        , describe "apply"
+            [ test "apply addition" <|
+                \() -> Expect.equal 7 (Tuple.apply (+) ( 3, 4 ))
+            , test "apply max" <|
+                \() -> Expect.equal 20 (Tuple.apply max ( 10, 20 ))
+            , test "apply min" <|
+                \() -> Expect.equal 10 (Tuple.apply min ( 10, 20 ))
+            ]
+        , describe "sortWith"
+            [ test "sortWith compare swaps" <|
+                \() -> Expect.equal ( 1, 3 ) (Tuple.sortWith compare ( 3, 1 ))
+            , test "sortWith compare already sorted" <|
+                \() -> Expect.equal ( 1, 3 ) (Tuple.sortWith compare ( 1, 3 ))
+            , test "sortWith reverse compare" <|
+                \() -> Expect.equal ( 3, 1 ) (Tuple.sortWith (\a b -> compare b a) ( 1, 3 ))
+            ]
         ]

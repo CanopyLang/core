@@ -28,6 +28,12 @@ module Array
         , reverse
         , intersperse
         , apply
+        , filterMap
+        , sliceFrom
+        , sliceUntil
+        , splitAt
+        , map2
+        , zip
         )
 
 {-| Fast immutable arrays. The elements in an array must have the same type.
@@ -1181,3 +1187,73 @@ apply fns vals =
 applyHelper : Array a -> (a -> b) -> Array b -> Array b
 applyHelper vals f acc =
     append acc (map f vals)
+
+
+{-| Apply a function to every element. Keep only the `Just` results.
+
+    filterMap String.toInt (fromList ["1","hi","3"]) == fromList [1,3]
+-}
+filterMap : (a -> Maybe b) -> Array a -> Array b
+filterMap fn array =
+    fromList (foldr (filterMapHelper fn) [] array)
+
+
+filterMapHelper : (a -> Maybe b) -> a -> List b -> List b
+filterMapHelper fn x acc =
+    case fn x of
+        Just val -> val :: acc
+        Nothing -> acc
+
+
+{-| Get a sub-array from a starting index to the end.
+
+    sliceFrom 2 (fromList [0,1,2,3,4]) == fromList [2,3,4]
+    sliceFrom 0 (fromList [1,2,3]) == fromList [1,2,3]
+-}
+sliceFrom : Int -> Array a -> Array a
+sliceFrom start array =
+    slice start (length array) array
+
+
+{-| Get a sub-array from the beginning to a given index (exclusive).
+
+    sliceUntil 3 (fromList [0,1,2,3,4]) == fromList [0,1,2]
+    sliceUntil 0 (fromList [1,2,3]) == empty
+-}
+sliceUntil : Int -> Array a -> Array a
+sliceUntil end array =
+    slice 0 end array
+
+
+{-| Split an array into two at the given index.
+
+    splitAt 2 (fromList [1,2,3,4,5]) == (fromList [1,2], fromList [3,4,5])
+    splitAt 0 (fromList [1,2]) == (empty, fromList [1,2])
+-}
+splitAt : Int -> Array a -> (Array a, Array a)
+splitAt index array =
+    (sliceUntil index array, sliceFrom index array)
+
+
+{-| Combine two arrays, combining them with the given function.
+If one array is longer, extra elements are dropped.
+
+    map2 (+) (fromList [1,2,3]) (fromList [10,20,30]) == fromList [11,22,33]
+-}
+map2 : (a -> b -> c) -> Array a -> Array b -> Array c
+map2 fn a b =
+    fromList (List.map2 fn (toList a) (toList b))
+
+
+{-| Combine two arrays into an array of pairs.
+
+    zip (fromList [1,2,3]) (fromList ["a","b","c"]) == fromList [(1,"a"),(2,"b"),(3,"c")]
+-}
+zip : Array a -> Array b -> Array (a, b)
+zip a b =
+    map2 zipPairHelper a b
+
+
+zipPairHelper : a -> b -> (a, b)
+zipPairHelper a b =
+    (a, b)

@@ -4,7 +4,21 @@ module Maybe exposing
   , map, map2, map3, map4, map5
   , withDefault
   , isJust
+  , isNothing
   , destruct
+  , join
+  , filter
+  , toList
+  , andMap
+  , or
+  , orElse
+  , orList
+  , withDefaultLazy
+  , orLazy
+  , values
+  , combine
+  , traverse
+  , cons
   )
 
 {-| This library fills a bunch of important niches in Canopy. A `Maybe` can help
@@ -21,7 +35,7 @@ you with optional arguments, error handling, and records with optional fields.
 -}
 
 
-import Basics exposing (Bool(..))
+import Basics exposing (Bool(..), (++))
 
 
 
@@ -253,3 +267,282 @@ destruct default func maybe =
 
     Nothing ->
       default
+
+
+{-| Return True if the Maybe is Nothing, False otherwise.
+
+    isNothing Nothing  == True
+    isNothing (Just 1) == False
+-}
+isNothing : Maybe a -> Bool
+isNothing maybe =
+  case maybe of
+    Just _ ->
+      False
+
+    Nothing ->
+      True
+
+
+{-| Flatten a nested Maybe into a single layer.
+
+    join (Just (Just 1)) == Just 1
+    join (Just Nothing)  == Nothing
+    join Nothing         == Nothing
+-}
+join : Maybe (Maybe a) -> Maybe a
+join maybeMaybe =
+  case maybeMaybe of
+    Just value ->
+      value
+
+    Nothing ->
+      Nothing
+
+
+{-| Keep the value only if it satisfies the predicate.
+
+    filter (\x -> x > 0) (Just 3)  == Just 3
+    filter (\x -> x > 0) (Just -1) == Nothing
+    filter (\x -> x > 0) Nothing   == Nothing
+-}
+filter : (a -> Bool) -> Maybe a -> Maybe a
+filter pred maybe =
+  case maybe of
+    Just value ->
+      if pred value then
+        Just value
+      else
+        Nothing
+
+    Nothing ->
+      Nothing
+
+
+{-| Convert a Maybe to a zero-or-one element list.
+
+    toList (Just 1) == [1]
+    toList Nothing  == []
+-}
+toList : Maybe a -> List a
+toList maybe =
+  case maybe of
+    Just value ->
+      [value]
+
+    Nothing ->
+      []
+
+
+{-| Applicative apply. If both the function and the value are Just, apply
+the function to the value.
+
+    andMap (Just (\x -> x + 1)) (Just 2) == Just 3
+    andMap Nothing (Just 2)               == Nothing
+    andMap (Just (\x -> x + 1)) Nothing   == Nothing
+-}
+andMap : Maybe (a -> b) -> Maybe a -> Maybe b
+andMap maybeFunc maybeValue =
+  case maybeFunc of
+    Just func ->
+      case maybeValue of
+        Just value ->
+          Just (func value)
+
+        Nothing ->
+          Nothing
+
+    Nothing ->
+      Nothing
+
+
+{-| Return the first argument if it is Just, otherwise the second.
+
+    or (Just 1) (Just 2) == Just 1
+    or Nothing (Just 2)  == Just 2
+    or (Just 1) Nothing  == Just 1
+    or Nothing Nothing   == Nothing
+-}
+or : Maybe a -> Maybe a -> Maybe a
+or first second =
+  case first of
+    Just _ ->
+      first
+
+    Nothing ->
+      second
+
+
+{-| Like `or`, but with flipped arguments. The second argument is the
+primary value, the first is the fallback. This is useful in pipelines:
+
+    Nothing |> orElse (Just 1) == Just 1
+    Just 2  |> orElse (Just 1) == Just 2
+-}
+orElse : Maybe a -> Maybe a -> Maybe a
+orElse fallback primary =
+  case primary of
+    Just _ ->
+      primary
+
+    Nothing ->
+      fallback
+
+
+{-| Return the first Just value from a list of Maybes.
+
+    orList [Nothing, Just 1, Just 2] == Just 1
+    orList [Nothing, Nothing]        == Nothing
+    orList []                        == Nothing
+-}
+orList : List (Maybe a) -> Maybe a
+orList maybes =
+  case maybes of
+    [] ->
+      Nothing
+
+    first :: rest ->
+      case first of
+        Just _ ->
+          first
+
+        Nothing ->
+          orList rest
+
+
+{-| Like `withDefault`, but the default value is computed lazily. Useful
+when the default is expensive to compute.
+
+    withDefaultLazy (\() -> expensiveComputation) (Just 1) == 1
+    withDefaultLazy (\() -> 99) Nothing                    == 99
+-}
+withDefaultLazy : (() -> a) -> Maybe a -> a
+withDefaultLazy thunk maybe =
+  case maybe of
+    Just value ->
+      value
+
+    Nothing ->
+      thunk ()
+
+
+{-| Like `or`, but the fallback is computed lazily. Useful when the
+fallback is expensive to compute.
+
+    orLazy (\() -> Just 99) Nothing  == Just 99
+    orLazy (\() -> Just 99) (Just 1) == Just 1
+-}
+orLazy : (() -> Maybe a) -> Maybe a -> Maybe a
+orLazy thunk maybe =
+  case maybe of
+    Just _ ->
+      maybe
+
+    Nothing ->
+      thunk ()
+
+
+{-| Extract all Just values from a list, discarding Nothings.
+
+    values [Just 1, Nothing, Just 2] == [1, 2]
+    values [Nothing, Nothing]        == []
+    values []                        == []
+-}
+values : List (Maybe a) -> List a
+values maybes =
+  valuesHelp maybes []
+
+
+valuesHelp : List (Maybe a) -> List a -> List a
+valuesHelp maybes acc =
+  case maybes of
+    [] ->
+      reverseList acc []
+
+    first :: rest ->
+      case first of
+        Just value ->
+          valuesHelp rest ([value] ++ acc)
+
+        Nothing ->
+          valuesHelp rest acc
+
+
+{-| If every element in the list is Just, return Just the list of values.
+If any element is Nothing, return Nothing.
+
+    combine [Just 1, Just 2, Just 3] == Just [1, 2, 3]
+    combine [Just 1, Nothing, Just 3] == Nothing
+    combine []                        == Just []
+-}
+combine : List (Maybe a) -> Maybe (List a)
+combine maybes =
+  combineHelp maybes []
+
+
+combineHelp : List (Maybe a) -> List a -> Maybe (List a)
+combineHelp maybes acc =
+  case maybes of
+    [] ->
+      Just (reverseList acc [])
+
+    first :: rest ->
+      case first of
+        Just value ->
+          combineHelp rest ([value] ++ acc)
+
+        Nothing ->
+          Nothing
+
+
+{-| Map a function over a list and collect the results, but if any
+application returns Nothing, the whole result is Nothing.
+
+    traverse String.toInt ["1", "2", "3"] == Just [1, 2, 3]
+    traverse String.toInt ["1", "x", "3"] == Nothing
+    traverse String.toInt []              == Just []
+-}
+traverse : (a -> Maybe b) -> List a -> Maybe (List b)
+traverse f list =
+  traverseHelp f list []
+
+
+traverseHelp : (a -> Maybe b) -> List a -> List b -> Maybe (List b)
+traverseHelp f list acc =
+  case list of
+    [] ->
+      Just (reverseList acc [])
+
+    first :: rest ->
+      case f first of
+        Just value ->
+          traverseHelp f rest ([value] ++ acc)
+
+        Nothing ->
+          Nothing
+
+
+{-| Prepend a value to a Maybe list. If the list is Nothing, return a
+singleton list.
+
+    cons 1 (Just [2, 3]) == [1, 2, 3]
+    cons 1 Nothing       == [1]
+-}
+cons : a -> Maybe (List a) -> List a
+cons value maybeList =
+  case maybeList of
+    Just list ->
+      [value] ++ list
+
+    Nothing ->
+      [value]
+
+
+reverseList : List a -> List a -> List a
+reverseList list acc =
+  case list of
+    [] ->
+      acc
+
+    first :: rest ->
+      reverseList rest ([first] ++ acc)
