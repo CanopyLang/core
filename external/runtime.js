@@ -1166,7 +1166,17 @@ function _Platform_enqueueEffects(managers, cmdBag, subBag)
 	{
 		for (var fx; fx = _Platform_effectsQueue.shift(); )
 		{
-			_Platform_dispatchEffects(fx.__managers, fx.__cmdBag, fx.__subBag);
+			try
+			{
+				_Platform_dispatchEffects(fx.__managers, fx.__cmdBag, fx.__subBag);
+			}
+			catch (e)
+			{
+				if (typeof console !== 'undefined')
+				{
+					console.error('Canopy: effect dispatch error', e);
+				}
+			}
 		}
 	}
 	finally

@@ -181,8 +181,16 @@ var foldr = F3(function(func, state, string)
 		var word = string.charCodeAt(i);
 		if (0xDC00 <= word && word <= 0xDFFF)
 		{
-			i--;
-			char = string[i] + char;
+			if (i > 0)
+			{
+				i--;
+				char = string[i] + char;
+			}
+			else
+			{
+				// Lone low surrogate at position 0 — replace with U+FFFD
+				char = '\uFFFD';
+			}
 		}
 		state = A2(func, _Utils_chr(char), state);
 	}
