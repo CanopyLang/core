@@ -96,11 +96,23 @@ tests =
             [ test "a-z" <| \() -> Expect.equal (True) (List.all isLower lower)
             , test "A-Z" <| \() -> Expect.equal (False) (List.any isLower upper)
             , test "0-9" <| \() -> Expect.equal (False) (List.any isLower dec)
+            , test "Greek lowercase σ" <| \() -> Expect.equal True (isLower 'σ')
+            , test "Latin extended lowercase é" <| \() -> Expect.equal True (isLower 'é')
+            , test "Cyrillic lowercase я" <| \() -> Expect.equal True (isLower 'я')
+            , test "Greek uppercase Σ is not lower" <| \() -> Expect.equal False (isLower 'Σ')
+            , test "Emoji is not lower" <| \() -> Expect.equal False (isLower '🎉')
+            , test "Digit is not lower" <| \() -> Expect.equal False (isLower '5')
             ]
         , describe "isUpper"
             [ test "a-z" <| \() -> Expect.equal (False) (List.any isUpper lower)
             , test "A-Z" <| \() -> Expect.equal (True) (List.all isUpper upper)
             , test "0-9" <| \() -> Expect.equal (False) (List.any isUpper dec)
+            , test "Greek uppercase Σ" <| \() -> Expect.equal True (isUpper 'Σ')
+            , test "Latin extended uppercase É" <| \() -> Expect.equal True (isUpper 'É')
+            , test "Cyrillic uppercase Я" <| \() -> Expect.equal True (isUpper 'Я')
+            , test "Greek lowercase σ is not upper" <| \() -> Expect.equal False (isUpper 'σ')
+            , test "Emoji is not upper" <| \() -> Expect.equal False (isUpper '🎉')
+            , test "Digit is not upper" <| \() -> Expect.equal False (isUpper '5')
             ]
         , describe "isDigit"
             [ test "a-z" <| \() -> Expect.equal (False) (List.any isDigit lower)
