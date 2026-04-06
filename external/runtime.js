@@ -775,6 +775,9 @@ function _Scheduler_receive(callback)
 
 // PROCESSES
 
+// Process IDs wrap after MAX_SAFE_INTEGER spawns (~9 quadrillion).
+// At 1M spawns/sec this takes ~285 years — collision is unreachable
+// in any realistic runtime. BigInt rejected for hot-path perf.
 var _Scheduler_guid = 0;
 
 function _Scheduler_rawSpawn(task)

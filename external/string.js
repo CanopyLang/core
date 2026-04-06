@@ -470,7 +470,7 @@ function toInt(str)
 {
 	var total = 0;
 	var code0 = str.charCodeAt(0);
-	var start = code0 == 0x2B /* + */ || code0 == 0x2D /* - */ ? 1 : 0;
+	var start = code0 == 0x2D /* - */ ? 1 : 0;
 
 	for (var i = start; i < str.length; ++i)
 	{
@@ -501,7 +501,7 @@ function toInt(str)
  */
 function toFloat(s)
 {
-	if (s.length === 0 || !/^[+-]?(\d+\.?\d*|\d*\.?\d+)([eE][+-]?\d+)?$/.test(s))
+	if (s.length === 0 || !/^-?(\d+\.?\d*|\d*\.?\d+)([eE][+-]?\d+)?$/.test(s))
 	{
 		return _Maybe_Nothing;
 	}
