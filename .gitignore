@@ -5,3 +5,7 @@ node_modules/
 doc*.json
 tests/.elm
 *~
+canopy-stuff/
+output/
+*.elco
+artifacts.dat
