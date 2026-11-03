@@ -787,7 +787,9 @@ function _Scheduler_rawSpawn(task)
 		__id: (_Scheduler_guid = (_Scheduler_guid + 1) % 9007199254740991),
 		__root: task,
 		__stack: null,
-		__mailbox: []
+		__mailbox: [],
+		__wait: null,
+		__kill: null
 	};
 
 	_Scheduler_enqueue(proc);
@@ -819,10 +821,14 @@ var _Scheduler_send = F2(function(proc, msg)
 function _Scheduler_kill(proc)
 {
 	return _Scheduler_binding(function(callback) {
-		var task = proc.__root;
-		if (task.$ === _Scheduler_BINDING && task.__kill)
+		// Cancel the binding the process is blocked on (if any) and drop its
+		// wait token, so a late resume callback from that binding is ignored.
+		var kill = proc.__kill;
+		proc.__wait = null;
+		proc.__kill = null;
+		if (typeof kill === 'function')
 		{
-			task.__kill();
+			kill();
 		}
 
 		proc.__root = null;
@@ -842,7 +848,16 @@ type alias Process =
   , root : Task
   , stack : null | { $: SUCCEED | FAIL, a: callback, b: stack }
   , mailbox : [msg]
+  , wait : null | token   -- non-null while blocked on a BINDING
+  , kill : null | (() -> ())  -- that binding's cancel function
   }
+
+A process blocked on a BINDING is resumed ONLY by that binding's callback
+(Elm semantics). Messages sent to it meanwhile (_Scheduler_rawSend) stay in
+the mailbox and the enqueue is a no-op: re-stepping would re-run the
+binding's callback and re-issue its effect (a second HTTP request / native
+call). The callback is honoured at most once and only while its wait token
+is current, so a callback that fires after a kill (or twice) is ignored.
 
 */
 
@@ -875,6 +890,10 @@ function _Scheduler_enqueue(proc)
 
 function _Scheduler_step(proc)
 {
+	if (proc.__wait)
+	{
+		return;
+	}
 	while (proc.__root)
 	{
 		var rootTag = proc.__root.$;
@@ -893,10 +912,22 @@ function _Scheduler_step(proc)
 		}
 		else if (rootTag === _Scheduler_BINDING)
 		{
-			proc.__root.__kill = proc.__root.__callback(function(newRoot) {
+			var wait = {};
+			proc.__wait = wait;
+			var kill = proc.__root.__callback(function(newRoot) {
+				if (proc.__wait !== wait)
+				{
+					return;
+				}
+				proc.__wait = null;
+				proc.__kill = null;
 				proc.__root = newRoot;
 				_Scheduler_enqueue(proc);
 			});
+			if (proc.__wait === wait)
+			{
+				proc.__kill = kill;
+			}
 			return;
 		}
 		else if (rootTag === _Scheduler_RECEIVE)
