@@ -2,36 +2,13 @@
 //
 // Run: node --test tests/js/*.test.js        (from the canopy/core package root)
 //
-// runtime.js is compiler infrastructure, not a CommonJS module: it expects the
-// F2/A2 currying helpers and a __canopy_debug flag as globals. We evaluate it
-// in a fresh vm context with those shims and drive the scheduler directly.
+// The runtime is evaluated in a fresh vm context (runtime-context.js) and the
+// scheduler is driven directly.
 'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-const RUNTIME = fs.readFileSync(
-  process.env.CANOPY_RUNTIME_JS || path.join(__dirname, '..', '..', 'external', 'runtime.js'), 'utf8');
-
-const SHIMS = `
-var __canopy_debug = true;
-function F(arity, fun, wrapper) { wrapper.a = arity; wrapper.f = fun; return wrapper; }
-function F2(fun) { return F(2, fun, function(a) { return function(b) { return fun(a, b); }; }); }
-function F3(fun) { return F(3, fun, function(a) { return function(b) { return function(c) { return fun(a, b, c); }; }; }); }
-function F4(fun) { return F(4, fun, function(a) { return function(b) { return function(c) { return function(d) { return fun(a, b, c, d); }; }; }; }); }
-function A2(fun, a, b) { return fun.a === 2 ? fun.f(a, b) : fun(a)(b); }
-function A3(fun, a, b, c) { return fun.a === 3 ? fun.f(a, b, c) : fun(a)(b)(c); }
-function A4(fun, a, b, c, d) { return fun.a === 4 ? fun.f(a, b, c, d) : fun(a)(b)(c)(d); }
-`;
-
-function loadRuntime() {
-  const ctx = vm.createContext({ console, setTimeout, clearTimeout });
-  vm.runInContext(SHIMS + RUNTIME, ctx, { filename: 'runtime.js' });
-  return ctx;
-}
+const { loadRuntime } = require('./runtime-context');
 
 // A binding that records every time its callback runs (i.e. every time the
 // effect is issued) and exposes resolve/kill hooks, like a native call.
@@ -140,4 +117,55 @@ test('_Scheduler_send to a blocked process queues the message', () => {
 
   log.calls[0].resolve(rt._Scheduler_succeed('ok'));
   assert.deepEqual(log.received, ['hello']);
+});
+
+// A step that throws must not strand the processes queued behind it: the
+// queue keeps draining, the first error is rethrown to the caller once it is
+// empty, and any later error is reported on its own stack (never swallowed).
+// Regression: the throw escaped _Scheduler_enqueue with _Scheduler_working
+// still true, so every process queued after it waited for some later enqueue.
+function spawnInsideOneDrain(rt, tasks) {
+  return rt._Scheduler_rawSpawn(A2(rt, rt._Scheduler_andThen, function() {
+    tasks.forEach(function(task) { rt._Scheduler_rawSpawn(task); });
+    return rt._Scheduler_succeed(null);
+  }, rt._Scheduler_succeed(null)));
+}
+
+function throwing(rt, error) {
+  return A2(rt, rt._Scheduler_andThen, function() { throw error; }, rt._Scheduler_succeed(null));
+}
+
+function recording(rt, seen, value) {
+  return A2(rt, rt._Scheduler_andThen, function() {
+    seen.push(value);
+    return rt._Scheduler_succeed(null);
+  }, rt._Scheduler_succeed(null));
+}
+
+test('a throwing step still runs the processes queued behind it, then rethrows', () => {
+  const rt = loadRuntime();
+  const seen = [];
+  const boom = new Error('boom');
+
+  assert.throws(() => spawnInsideOneDrain(rt, [throwing(rt, boom), recording(rt, seen, 'after')]),
+    (e) => e === boom);
+  assert.deepEqual(seen, ['after'], 'the process queued behind the throwing one ran in the same drain');
+
+  rt._Scheduler_rawSpawn(recording(rt, seen, 'later'));
+  assert.deepEqual(seen, ['after', 'later'], 'the scheduler is not left marked as working');
+});
+
+test('a second throwing step in one drain is reported later, not swallowed', () => {
+  const rt = loadRuntime();
+  const reported = [];
+  rt.setTimeout = function(fn) { reported.push(fn); };
+  const first = new Error('first');
+  const second = new Error('second');
+  const seen = [];
+
+  assert.throws(() => spawnInsideOneDrain(rt, [throwing(rt, first), throwing(rt, second), recording(rt, seen, 'last')]),
+    (e) => e === first);
+  assert.deepEqual(seen, ['last']);
+  assert.equal(reported.length, 1, 'the second error is scheduled for reporting');
+  assert.throws(() => reported[0](), (e) => e === second);
 });

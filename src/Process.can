@@ -2,13 +2,14 @@ module Process exposing
   ( Id
   , spawn
   , sleep
+  , sleepBackground
   , kill
   )
 
 {-|
 
 # Processes
-@docs Id, spawn, sleep, kill
+@docs Id, spawn, sleep, sleepBackground, kill
 
 ## Future Plans
 
@@ -93,6 +94,30 @@ delay work until later.
 sleep : Float -> Task x ()
 sleep =
   ProcessFFI.sleep
+
+
+{-| Like [`sleep`](#sleep), but for background work: a debounce, a settle delay, a periodic
+refresh. It behaves exactly like `sleep` in the app. The difference is only visible under
+canopy/test: device and browser tests wait until the app is idle after every step, and a pending
+`sleep` counts as busy (a short one-shot timer usually means "the app is about to react"), so a
+debounce makes every step wait for it. A `sleepBackground` timer is reported as background instead
+and never holds that wait.
+
+Use it only when the result of the delayed work is observable through its own event, so a test
+that needs the result waits for that event instead of for idle. For example, a calendar sync that
+runs 1.5 s after the last edit, which a test awaits as the synced list:
+
+    CalendarChanged ->
+        ( { model | syncEpoch = model.syncEpoch + 1 }
+        , Task.perform (\_ -> SyncDue (model.syncEpoch + 1)) (Process.sleepBackground 1500)
+        )
+
+When a test should wait for the delay itself (an animation step, a retry the next assertion
+depends on), use `sleep`.
+-}
+sleepBackground : Float -> Task x ()
+sleepBackground =
+  ProcessFFI.sleepBackground
 
 
 {-| Sometimes you `spawn` a process, but later decide it would be a waste to

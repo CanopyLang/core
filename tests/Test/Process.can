@@ -1,0 +1,37 @@
+module Test.Process exposing (main, tests)
+
+import Basics exposing (..)
+import Process
+import Task
+import Test exposing (..)
+import Expect
+
+
+main : Test
+main =
+    tests
+
+
+tests : Test
+tests =
+    describe "Process"
+        [ describe "sleep"
+            [ asyncTest "sleep resolves with unit"
+                (Process.sleep 1
+                    |> Task.map (\v -> Expect.equal () v))
+            ]
+        , describe "sleepBackground"
+            [ asyncTest "sleepBackground resolves with unit"
+                (Process.sleepBackground 1
+                    |> Task.map (\v -> Expect.equal () v))
+            , asyncTest "sleepBackground chains like sleep"
+                (Process.sleepBackground 1
+                    |> Task.andThen (\_ -> Process.sleepBackground 0)
+                    |> Task.andThen (\_ -> Task.succeed 42)
+                    |> Task.map (\v -> Expect.equal 42 v))
+            , asyncTest "sleepBackground in a spawned process"
+                (Process.spawn (Process.sleepBackground 1)
+                    |> Task.andThen (\_ -> Process.sleepBackground 2)
+                    |> Task.map (\v -> Expect.equal () v))
+            ]
+        ]

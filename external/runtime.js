@@ -874,16 +874,47 @@ function _Scheduler_enqueue(proc)
 		return;
 	}
 	_Scheduler_working = true;
-	try
+	// A process that throws must not strand the processes queued behind it
+	// until some later enqueue: keep draining, then rethrow the first error
+	// (later ones are reported on their own stack, never swallowed).
+	var failed = false;
+	var error;
+	while (proc = _Scheduler_queue.shift())
 	{
-		while (proc = _Scheduler_queue.shift())
+		try
 		{
 			_Scheduler_step(proc);
 		}
+		catch (e)
+		{
+			if (failed)
+			{
+				_Scheduler_reportLater(e);
+			}
+			else
+			{
+				failed = true;
+				error = e;
+			}
+		}
 	}
-	finally
+	_Scheduler_working = false;
+	if (failed)
 	{
-		_Scheduler_working = false;
+		throw error;
+	}
+}
+
+
+function _Scheduler_reportLater(e)
+{
+	if (typeof setTimeout === 'function')
+	{
+		setTimeout(function() { throw e; }, 0);
+	}
+	else if (typeof console !== 'undefined')
+	{
+		console.error(e);
 	}
 }
 
@@ -1228,11 +1259,28 @@ function _Platform_dispatchEffects(managers, cmdBag, subBag)
 
 	for (var home in managers)
 	{
+		var fx = effectsDict[home];
 		_Scheduler_rawSend(managers[home], {
 			$: 'fx',
-			a: effectsDict[home] || { __cmds: _List_Nil, __subs: _List_Nil }
+			a: fx
+				? { __cmds: _Platform_reverse(fx.__cmds), __subs: _Platform_reverse(fx.__subs) }
+				: { __cmds: _List_Nil, __subs: _List_Nil }
 		});
 	}
+}
+
+
+// _Platform_insert conses, so a manager's gathered list is newest-first.
+// Reverse it so onEffects sees its Cmds and Subs in source order: for
+// `Cmd.batch [ a, b, c ]` a manager runs a, then b, then c.
+function _Platform_reverse(list)
+{
+	var reversed = _List_Nil;
+	for (; list.b; list = list.b) // WHILE_CONS
+	{
+		reversed = _List_Cons(list.a, reversed);
+	}
+	return reversed;
 }
 
 

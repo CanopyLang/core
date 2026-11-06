@@ -1,3 +1,21 @@
+# Unreleased
+
+### Scheduler
+
+  * A process step that throws no longer strands the run queue. `_Scheduler_enqueue` keeps
+    draining the queue, then rethrows the first error; later errors in the same drain are
+    reported on their own stack (`setTimeout`, else `console.error`). The compiler's runtime
+    registry carries the same change. `tests/js/scheduler.test.js` covers a throwing step (the
+    queue behind it still runs, the scheduler is not left working) and a second throw in one
+    drain (reported later, not swallowed).
+
+### Process
+
+  * Add `Process.sleepBackground : Float -> Task x ()`. It behaves exactly like `sleep`, but the
+    timer is handed to a test seam's `globalThis.__canopy_backgroundTimer(id)` hook when one is
+    installed, so canopy/test reports it as ambient and it never holds an idle settle. Meant for
+    debounces and settle delays whose result is observable through its own event.
+
 # 0.15
 
 ### Syntax

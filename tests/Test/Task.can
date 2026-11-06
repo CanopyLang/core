@@ -224,27 +224,24 @@ effectManagerTests =
             \() -> Expect.equal () (Task.discardValue 42)
         , test "discardValue discards string" <|
             \() -> Expect.equal () (Task.discardValue "hello")
-        , test "cmdMap transforms Perform task" <|
-            \() ->
-                let
-                    original = Perform (Task.succeed 21)
-                    mapped = Task.cmdMap ((*) 2) original
-                in
-                cmdMapHelper mapped
+        , asyncTest "cmdMap transforms Perform task"
+            (performedTask (Task.cmdMap ((*) 2) (Perform (Task.succeed 21)))
+                |> Task.mapError never
+                |> Task.map (\v -> Expect.equal 42 v)
+            )
         , asyncTest "onEffects with empty command list"
             (Task.onEffects Router [] ()
                 |> Task.mapError (\_ -> TestException "unreachable")
                 |> Task.map (\state -> Expect.equal () state)
             )
-        , asyncTest "onEffects with a command"
-            (Task.onEffects Router [ Perform (Task.succeed 42) ] ()
-                |> Task.mapError (\_ -> TestException "unreachable")
-                |> Task.map (\_ -> Expect.pass)
-                |> Task.onError (\_ -> Task.succeed Expect.pass)
-            )
         ]
 
 
-cmdMapHelper : MyCmd Int -> Expect.Expectation
-cmdMapHelper _ =
-    Expect.pass
+{-| The task a `Perform` command runs. `onEffects` with a non-empty command
+list is not unit-tested here: it sends each result to the app through the
+runtime's `Router`, which only a running program provides. `Task.perform`
+and `Task.attempt` exercise that path in every program.
+-}
+performedTask : MyCmd a -> Task.Task Never a
+performedTask (Perform task) =
+    task
