@@ -407,12 +407,13 @@ var _Basics_atan = Math.atan;
 var _Basics_atan2 = F2(Math.atan2);
 
 function _Basics_toFloat(x) { return x; }
-function _Basics_truncate(n) { return Math.trunc(n); }
+// NaN and the infinities are no Ints: they give 0.
+function _Basics_truncate(n) { return n - n === 0 ? Math.trunc(n) : 0; }
 function _Basics_isInfinite(n) { return n === Infinity || n === -Infinity; }
 
-var _Basics_ceiling = Math.ceil;
-var _Basics_floor = Math.floor;
-var _Basics_round = Math.round;
+function _Basics_ceiling(n) { return n - n === 0 ? Math.ceil(n) : 0; }
+function _Basics_floor(n) { return n - n === 0 ? Math.floor(n) : 0; }
+function _Basics_round(n) { return n - n === 0 ? Math.round(n) : 0; }
 var _Basics_sqrt = Math.sqrt;
 var _Basics_log = Math.log;
 var _Basics_isNaN = isNaN;
@@ -1072,6 +1073,22 @@ function _Platform_registerPreload(url)
 var _Platform_effectManagers = {};
 
 
+// The ports of the program that is starting; null when all of them are.
+var _Platform_ownPorts = null;
+
+
+function _Platform_withPorts(names, init)
+{
+	return function(args)
+	{
+		var outer = _Platform_ownPorts;
+		_Platform_ownPorts = names;
+		try { return init(args); }
+		finally { _Platform_ownPorts = outer; }
+	};
+}
+
+
 function _Platform_setupEffects(managers, sendToApp)
 {
 	var ports;
@@ -1080,6 +1097,9 @@ function _Platform_setupEffects(managers, sendToApp)
 	for (var key in _Platform_effectManagers)
 	{
 		var manager = _Platform_effectManagers[key];
+
+		// a port of another program in the same file
+		if (manager.__portSetup && _Platform_ownPorts && _Platform_ownPorts.indexOf(key) < 0) { continue; }
 
 		if (manager.__portSetup)
 		{
