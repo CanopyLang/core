@@ -20,6 +20,100 @@ var cons = _List_cons;
 
 
 /**
+ * Apply a function to every element of a list.
+ * Builds the new list from front to back.
+ * @canopy-type (a -> b) -> List a -> List b
+ * @name map
+ * @param {function} f - Function to apply
+ * @param {Object} xs - Canopy List
+ * @returns {Object} Canopy List of results
+ */
+var map = F2(function(f, xs)
+{
+	var start = { b: _List_Nil };
+	for (var end = start; xs.b; xs = xs.b) // WHILE_CONS
+	{
+		end = end.b = _List_Cons(f(xs.a), _List_Nil);
+	}
+	return start.b;
+});
+
+/**
+ * Keep the elements that satisfy a test.
+ * @canopy-type (a -> Bool) -> List a -> List a
+ * @name filter
+ * @param {function} isGood - The test
+ * @param {Object} xs - Canopy List
+ * @returns {Object} Canopy List of the elements that satisfy the test
+ */
+var filter = F2(function(isGood, xs)
+{
+	var start = { b: _List_Nil };
+	for (var end = start; xs.b; xs = xs.b) // WHILE_CONS
+	{
+		if (isGood(xs.a))
+		{
+			end = end.b = _List_Cons(xs.a, _List_Nil);
+		}
+	}
+	return start.b;
+});
+
+/**
+ * Put two lists together.
+ * @canopy-type List a -> List a -> List a
+ * @name append
+ * @param {Object} xs - First Canopy List, which is copied
+ * @param {Object} ys - Second Canopy List, which is shared
+ * @returns {Object} Canopy List of all elements
+ */
+var append = F2(function(xs, ys)
+{
+	if (!ys.b)
+	{
+		return xs;
+	}
+	var start = { b: ys };
+	for (var end = start; xs.b; xs = xs.b) // WHILE_CONS
+	{
+		end = end.b = _List_Cons(xs.a, ys);
+	}
+	return start.b;
+});
+
+/**
+ * Reverse a list.
+ * @canopy-type List a -> List a
+ * @name reverse
+ * @param {Object} xs - Canopy List
+ * @returns {Object} Canopy List in the opposite order
+ */
+var reverse = function(xs)
+{
+	for (var out = _List_Nil; xs.b; xs = xs.b) // WHILE_CONS
+	{
+		out = _List_Cons(xs.a, out);
+	}
+	return out;
+};
+
+/**
+ * Determine the length of a list.
+ * @canopy-type List a -> Int
+ * @name length
+ * @param {Object} xs - Canopy List
+ * @returns {number} How many elements it has
+ */
+var length = function(xs)
+{
+	for (var count = 0; xs.b; xs = xs.b) // WHILE_CONS
+	{
+		count++;
+	}
+	return count;
+};
+
+/**
  * Apply a function to pairs of elements from two lists.
  * Stops at the shorter list.
  * @canopy-type (a -> b -> result) -> List a -> List b -> List result

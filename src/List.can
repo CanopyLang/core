@@ -137,13 +137,8 @@ cons =
 So `map func [ a, b, c ]` is the same as `[ func a, func b, func c ]`
 -}
 map : (a -> b) -> List a -> List b
-map f xs =
-  foldr (mapHelper f) [] xs
-
-
-mapHelper : (a -> b) -> a -> List b -> List b
-mapHelper f x acc =
-  cons (f x) acc
+map =
+  ListFFI.map
 
 
 {-| Same as `map` but the function is also applied to the index of each
@@ -232,13 +227,8 @@ foldrHelper fn acc ctr ls =
     filter isEven [1,2,3,4,5,6] == [2,4,6]
 -}
 filter : (a -> Bool) -> List a -> List a
-filter isGood list =
-  foldr (filterHelper isGood) [] list
-
-
-filterHelper : (a -> Bool) -> a -> List a -> List a
-filterHelper isGood x xs =
-  if isGood x then cons x xs else xs
+filter =
+  ListFFI.filter
 
 
 {-| Filter out certain values. For example, maybe you have a bunch of strings
@@ -274,13 +264,8 @@ maybeCons f mx xs =
     length [1,2,3] == 3
 -}
 length : List a -> Int
-length xs =
-  foldl lengthHelper 0 xs
-
-
-lengthHelper : a -> Int -> Int
-lengthHelper _ i =
-  i + 1
+length =
+  ListFFI.length
 
 
 {-| Reverse a list.
@@ -288,8 +273,8 @@ lengthHelper _ i =
     reverse [1,2,3,4] == [4,3,2,1]
 -}
 reverse : List a -> List a
-reverse list =
-  foldl cons [] list
+reverse =
+  ListFFI.reverse
 
 
 {-| Figure out whether a list contains a value.
@@ -405,13 +390,8 @@ product numbers =
 You can also use [the `(++)` operator](Basics#++) to append lists.
 -}
 append : List a -> List a -> List a
-append xs ys =
-  case ys of
-    [] ->
-      xs
-
-    _ ->
-      foldr cons ys xs
+append =
+  ListFFI.append
 
 
 {-| Concatenate a bunch of lists into a single list:
