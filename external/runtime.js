@@ -85,11 +85,14 @@ function _Json_decodePrim(decoder) { return { $: _Json_PRIM, __decoder: decoder 
 // and by Debug.toString (debug only). _Set_toList is needed by
 // equality checking and Debug.toString in debug mode.
 
+function _Dict_areNodes(x, y) {
+	return x && y && x.$ === y.$ && x.d !== undefined && y.d !== undefined;
+}
 function _Dict_toList(dict) {
 	return _Dict_toListHelp(dict, _List_Nil);
 }
 function _Dict_toListHelp(dict, list) {
-	if (dict.$ === (__canopy_debug ? 'RBEmpty_elm_builtin' : -2)) return list;
+	if (!dict || dict.d === undefined) return list;
 	list = _Dict_toListHelp(dict.e, list);
 	list = _List_Cons(_Utils_Tuple2(dict.b, dict.c), list);
 	return _Dict_toListHelp(dict.d, list);
@@ -99,7 +102,7 @@ function _Set_toList(set) {
 	return _Set_toListHelp(set.a, _List_Nil);
 }
 function _Set_toListHelp(set, list) {
-	if (set.$ === (__canopy_debug ? 'RBEmpty_elm_builtin' : -2)) return list;
+	if (!set || set.d === undefined) return list;
 	list = _Set_toListHelp(set.e, list);
 	list = _List_Cons(set.b, list);
 	return _Set_toListHelp(set.d, list);
@@ -135,7 +138,7 @@ function _Utils_eqHelp(x, y, depth, stack)
 	if (typeof x !== 'object' || x === null || y === null || typeof y !== 'object')
 	{
 		typeof x === 'function' && _Debug_crash(5);
-		return false;
+		return x !== x && y !== y; // NaN equals itself, as every value does
 	}
 
 	if (x instanceof String)
@@ -151,12 +154,12 @@ function _Utils_eqHelp(x, y, depth, stack)
 
 	if (__canopy_debug)
 	{
-		if (x.$ === 'Set_elm_builtin')
+		if (x.$ === 'Set_elm_builtin' && y.$ === x.$ && _Dict_areNodes(x.a, y.a))
 		{
 			x = _Set_toList(x);
 			y = _Set_toList(y);
 		}
-		if (x.$ === 'RBNode_elm_builtin' || x.$ === 'RBEmpty_elm_builtin')
+		else if (x.$ === 'RBNode_elm_builtin' && _Dict_areNodes(x, y))
 		{
 			x = _Dict_toList(x);
 			y = _Dict_toList(y);
@@ -164,7 +167,7 @@ function _Utils_eqHelp(x, y, depth, stack)
 	}
 	else
 	{
-		if (x.$ < 0)
+		if (x.$ === -1 && _Dict_areNodes(x, y))
 		{
 			x = _Dict_toList(x);
 			y = _Dict_toList(y);
@@ -193,6 +196,11 @@ function _Utils_eqHelp(x, y, depth, stack)
 			return false;
 		}
 	}
+	// JSON objects and arrays can have keys that the other one does not have.
+	for (var other in y)
+	{
+		if (!(other in x)) return false;
+	}
 	return true;
 }
 
@@ -210,7 +218,7 @@ function _Utils_cmp(x, y, ord)
 {
 	if (typeof x !== 'object')
 	{
-		return x === y ? /*EQ*/ 0 : x < y ? /*LT*/ -1 : /*GT*/ 1;
+		return x === y ? /*EQ*/ 0 : x < y ? /*LT*/ -1 : x > y ? /*GT*/ 1 : _Utils_cmpNaN(x, y);
 	}
 
 	if (__canopy_debug)
@@ -245,10 +253,18 @@ function _Utils_cmp(x, y, ord)
 	return ord || (x.b ? /*GT*/ 1 : y.b ? /*LT*/ -1 : /*EQ*/ 0);
 }
 
-var _Utils_lt = F2(function(a, b) { return _Utils_cmp(a, b) < 0; });
-var _Utils_le = F2(function(a, b) { return _Utils_cmp(a, b) < 1; });
-var _Utils_gt = F2(function(a, b) { return _Utils_cmp(a, b) > 0; });
-var _Utils_ge = F2(function(a, b) { return _Utils_cmp(a, b) >= 0; });
+// A total order: NaN equals itself and comes after every other number.
+function _Utils_cmpNaN(x, y) { return (x !== x) - (y !== y); }
+
+// The operators on two numbers are those of IEEE 754: false for a NaN.
+function _Utils_less(x, y) { return typeof x === 'number' ? x < y : _Utils_cmp(x, y) < 0; }
+var _Utils_lt = F2(_Utils_less);
+function _Utils_more(x, y) { return typeof x === 'number' ? x > y : _Utils_cmp(x, y) > 0; }
+var _Utils_gt = F2(_Utils_more);
+function _Utils_atMost(x, y) { return typeof x === 'number' ? x <= y : _Utils_cmp(x, y) <= 0; }
+var _Utils_le = F2(_Utils_atMost);
+function _Utils_atLeast(x, y) { return typeof x === 'number' ? x >= y : _Utils_cmp(x, y) >= 0; }
+var _Utils_ge = F2(_Utils_atLeast);
 
 var _Utils_compare = F2(function(x, y)
 {
@@ -365,18 +381,17 @@ var _Basics_add = F2(function(a, b) { return a + b; });
 var _Basics_sub = F2(function(a, b) { return a - b; });
 var _Basics_mul = F2(function(a, b) { return a * b; });
 var _Basics_fdiv = F2(function(a, b) { return a / b; });
-var _Basics_idiv = F2(function(a, b) { return (a / b) | 0; });
+function _Basics_quotient(a, b) { return b === 0 ? 0 : Math.trunc(a / b); }
+var _Basics_idiv = F2(_Basics_quotient);
 var _Basics_pow = F2(Math.pow);
 
-var _Basics_remainderBy = F2(function(b, a) { return a % b; });
+function _Basics_remainder(b, a) { return b === 0 ? a : a % b; }
+var _Basics_remainderBy = F2(_Basics_remainder);
 
 var _Basics_modBy = F2(function(modulus, x)
 {
-	var answer = x % modulus;
-	return modulus === 0
-		? _Debug_crash(11)
-		:
-	((answer > 0 && modulus < 0) || (answer < 0 && modulus > 0))
+	var answer = _Basics_remainder(modulus, x);
+	return ((answer > 0 && modulus < 0) || (answer < 0 && modulus > 0))
 		? answer + modulus
 		: answer;
 });
@@ -392,7 +407,7 @@ var _Basics_atan = Math.atan;
 var _Basics_atan2 = F2(Math.atan2);
 
 function _Basics_toFloat(x) { return x; }
-function _Basics_truncate(n) { return n | 0; }
+function _Basics_truncate(n) { return Math.trunc(n); }
 function _Basics_isInfinite(n) { return n === Infinity || n === -Infinity; }
 
 var _Basics_ceiling = Math.ceil;
@@ -669,9 +684,6 @@ var _Debug_crash = __canopy_debug
 
 			case 10:
 				throw new Error('Bug in https://github.com/canopy-lang/virtual-dom/issues');
-
-			case 11:
-				throw new Error('Cannot perform mod 0. Division by zero error.');
 		}
 	}
 	: function(identifier)

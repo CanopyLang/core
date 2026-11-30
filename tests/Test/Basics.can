@@ -211,7 +211,7 @@ tests =
                 ]
         edgeCaseTests =
             describe "Edge Cases"
-                [ test "remainderBy 0" <| \() -> Expect.equal True (isNaN (toFloat (remainderBy 0 5)))
+                [ test "remainderBy 0" <| \() -> Expect.equal 5 (remainderBy 0 5)
                 , test "integer division by 0" <| \() -> Expect.equal 0 (5 // 0)
                 , test "round 0.5" <| \() -> Expect.equal 1 (round 0.5)
                 , test "round -0.5" <| \() -> Expect.equal 0 (round -0.5)

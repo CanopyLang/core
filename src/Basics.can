@@ -221,7 +221,9 @@ fdiv =
     -5 // 4 == -1
 
 Notice that the remainder is discarded, so `3 // 4` is giving output
-similar to `truncate (3 / 4)`.
+similar to `truncate (3 / 4)`. Dividing by zero gives zero, so this always holds:
+
+    a == b * (a // b) + remainderBy b a
 
 It may sometimes be useful to pair this with the [`remainderBy`](#remainderBy)
 function.
@@ -333,6 +335,10 @@ union types. This means the values `(3, 4)` and `(3, 4)` are definitely equal.
 This is not true in languages like JavaScript that use reference equality on
 objects.
 
+**Note:** Every value equals itself, also the `Float` that [is not a
+number](#isNaN): `0 / 0 == 0 / 0`. The operators `(<)`, `(>)`, `(<=)` and `(>=)`
+are those of IEEE 754, so they are false for it.
+
 **Note:** Do not use `(==)` with functions, JSON values from `canopy/json`, or
 regular expressions from `canopy/regex`. It does not work. It will crash if
 possible. With JSON values, decode to Canopy values before doing any equality
@@ -418,6 +424,9 @@ are also the only values that work as `Dict` keys or `Set` members.
     compare 3 4 == LT
     compare 4 4 == EQ
     compare 5 4 == GT
+
+This is a total order: the `Float` that [is not a number](#isNaN) equals itself
+and comes after every other `Float`.
 -}
 compare : comparable -> comparable -> Order
 compare =
@@ -534,6 +543,8 @@ negative numbers:
     List.map (modBy 4) [ -5, -4, -3, -2, -1,  0,  1,  2,  3,  4,  5 ]
     --                 [  3,  0,  1,  2,  3,  0,  1,  2,  3,  0,  1 ]
 
+With a modulus of zero the number comes back as it is: `modBy 0 5 == 5`.
+
 Use [`remainderBy`](#remainderBy) for a different treatment of negative numbers,
 or read Daan Leijen’s [Division and Modulus for Computer Scientists][dm] for more
 information.
@@ -549,6 +560,8 @@ modBy =
 
     List.map (remainderBy 4) [ -5, -4, -3, -2, -1,  0,  1,  2,  3,  4,  5 ]
     --                       [ -1,  0, -3, -2, -1,  0,  1,  2,  3,  0,  1 ]
+
+With a divisor of zero the number comes back as it is: `remainderBy 0 5 == 5`.
 
 Use [`modBy`](#modBy) for a different treatment of negative numbers,
 or read Daan Leijen’s [Division and Modulus for Computer Scientists][dm] for more

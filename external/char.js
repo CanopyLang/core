@@ -14,12 +14,7 @@
  */
 function toCode(char)
 {
-	var code = char.charCodeAt(0);
-	if (0xD800 <= code && code <= 0xDBFF)
-	{
-		return (code - 0xD800) * 0x400 + char.charCodeAt(1) - 0xDC00 + 0x10000
-	}
-	return code;
+	return char.codePointAt(0);
 }
 
 /**
@@ -46,6 +41,15 @@ function fromCode(code)
 }
 
 /**
+ * The converted character, or the character itself when its conversion has
+ * more than one: the upper case of a sharp s is SS.
+ */
+function _Char_single(char, converted)
+{
+	return _Utils_chr(converted.length === String.fromCodePoint(converted.codePointAt(0)).length ? converted : char.valueOf());
+}
+
+/**
  * Convert a character to upper case using Unicode rules.
  * @canopy-type Char -> Char
  * @name toUpper
@@ -54,7 +58,7 @@ function fromCode(code)
  */
 function toUpper(char)
 {
-	return _Utils_chr(char.toUpperCase());
+	return _Char_single(char, char.toUpperCase());
 }
 
 /**
@@ -66,7 +70,7 @@ function toUpper(char)
  */
 function toLower(char)
 {
-	return _Utils_chr(char.toLowerCase());
+	return _Char_single(char, char.toLowerCase());
 }
 
 /**
@@ -78,7 +82,7 @@ function toLower(char)
  */
 function toLocaleUpper(char)
 {
-	return _Utils_chr(char.toLocaleUpperCase());
+	return _Char_single(char, char.toLocaleUpperCase());
 }
 
 /**
@@ -90,5 +94,5 @@ function toLocaleUpper(char)
  */
 function toLocaleLower(char)
 {
-	return _Utils_chr(char.toLocaleLowerCase());
+	return _Char_single(char, char.toLocaleLowerCase());
 }
